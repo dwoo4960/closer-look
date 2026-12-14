@@ -5,6 +5,13 @@ import PhotoSwipe from "./vendor/photoswipe/photoswipe.esm.min.js";
 const KEY_STORE = "tbh.key";
 const DRAFT_STORE = "tbh.draft";
 const LOOKS_STORE = "tbh.looks";
+const GH_STORE = "tbh.gh";        // 반응을 보낼 GitHub 토큰(이 휴대폰에만)
+const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
+const REACT_STORE = "tbh.react";  // 코디별 내 반응(버튼 상태)
+const CARD_STORE = "tbh.cards";   // 빈칸 카드에 답한 것
+const REPO = "dwoo4960/closer-look";
+const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
+const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
 const SLOT_KO = { outer: "아우터", top: "상의", bottom: "하의", shoes: "신발", acc: "소품" };
 const $ = (s, r = document) => r.querySelector(s);
@@ -56,11 +63,16 @@ function empty(big, small) { return el("div", { class: "empty" }, el("b", { text
 
 // ── 암호 ────────────────────────────────────────────────────────────────
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+function toB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 async function derive(password, lock) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(lock.salt), iterations: lock.iter },
-    base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+    base, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
 }
 async function unseal(buf) {
   const bytes = new Uint8Array(buf);
@@ -75,6 +87,90 @@ async function loadData() {
   if (!res.ok) throw new Error("data.bin " + res.status);
   return JSON.parse(await gunzip(await unseal(await res.arrayBuffer())));
 }
+
+// ── 반응 보내기: 열쇠로 암호화해 closer-look의 inbox 가지에 파일 하나씩 ─────────
+// 노트북이 갱신(20:40·07:00) 때 가져가 대장에 기록하고 지운다. 못 보내면 이 휴대폰에 모아 두었다 다시 보낸다.
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+const keep = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const nowIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+const api = () => localStorage.getItem("tbh.api") || "https://api.github.com";  // 시험 때만 바꾼다
+function enqueue(ev) {
+  const q = load(QUEUE_STORE, []);
+  q.push({ ...ev, at: nowIso() });
+  keep(QUEUE_STORE, q.slice(-500));
+  syncStatus();
+  clearTimeout(enqueue.timer);
+  enqueue.timer = setTimeout(flush, 2500);  // 연달아 누른 것은 한 파일로
+}
+async function seal(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, KEY, new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv);
+  out.set(ct, 12);
+  return out;
+}
+async function flush() {
+  const gh = load(GH_STORE, null), q = load(QUEUE_STORE, []);
+  if (!gh || !gh.token || !q.length || flush.busy || !KEY) return syncStatus();
+  flush.busy = true;
+  let ok = false;
+  try {
+    const batch = q.slice(0, 200);
+    const body = await seal({ v: 1, sent: nowIso(), events: batch });
+    const rand = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const name = `r/${nowIso().replace(/[-:T]/g, "")}-${rand}.bin`;
+    const res = await fetch(`${api()}/repos/${REPO}/contents/${name}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${gh.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+      body: JSON.stringify({ message: `반응 ${batch.length}개`, branch: "inbox", content: toB64(body) }),
+    });
+    if (!res.ok) throw new Error(res.status === 401 ? "토큰이 맞지 않거나 만료됨(401)" : res.status === 403 || res.status === 404 ? `closer-look에 쓸 권한이 없음(${res.status})` : `보내기 실패(${res.status})`);
+    keep(QUEUE_STORE, load(QUEUE_STORE, []).slice(batch.length));
+    keep(GH_STORE, { ...load(GH_STORE, {}), last: nowIso(), err: "" });
+    ok = true;
+  } catch (e) {
+    keep(GH_STORE, { ...load(GH_STORE, {}), err: e.message === "Failed to fetch" ? "인터넷 연결 없음" : e.message });
+  } finally {
+    flush.busy = false;
+    syncStatus();
+    if (ok && load(QUEUE_STORE, []).length) setTimeout(flush, 500);
+  }
+  return ok;
+}
+function connText() {
+  const gh = load(GH_STORE, null), n = load(QUEUE_STORE, []).length;
+  if (!gh || !gh.token) return n ? `반응 ${n}개가 이 휴대폰에 있어요 · 보낼 곳 연결하기` : "반응 보낼 곳 · 연결하기";
+  if (gh.err) return `못 보냄: ${gh.err} · ${n}개 대기`;
+  if (n) return `보내는 중 · ${n}개`;
+  return gh.last ? `반응 모두 보냄 · 마지막 ${gh.last.slice(5, 16).replace("T", " ")}` : "반응 보낼 곳 연결됨";
+}
+function syncStatus() { for (const node of document.querySelectorAll(".conn")) node.textContent = connText(); }
+function connLine() { return el("button", { class: "conn", text: connText(), onclick: connectSheet }); }
+function connectSheet() {
+  const gh = load(GH_STORE, {});
+  const field = el("input", { class: "namefield", type: "password", autocomplete: "off", spellcheck: "false", placeholder: "github_pat_…" });
+  const msg = el("p", { class: "small", text: gh.token ? `연결됨 · ${connText()}` : "" });
+  openSheet("반응 보낼 곳", [
+    el("p", { class: "lede", style: "margin-top:12px", text: "‘입었음·좋아·별로’와 빈칸 카드 답은 비밀번호 열쇠로 잠가 closer-look 저장소의 inbox 칸에 올라가고, 노트북이 갱신 때 가져가 기록해요." }),
+    el("p", { class: "small", text: "closer-look에만 쓸 수 있게 만든 GitHub 토큰을 한 번 붙여 넣으세요. 이 휴대폰에만 저장돼요." }),
+    field,
+    el("div", { class: "actions" },
+      el("button", { class: "btn fill", text: "저장하고 시험 보내기", onclick: async () => {
+        const token = field.value.trim();
+        if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) return (msg.textContent = "GitHub 토큰 모양이 아니에요(github_pat_로 시작).");
+        keep(GH_STORE, { token, err: "" });
+        msg.textContent = "보내는 중…";
+        enqueue({ t: "ping" });
+        clearTimeout(enqueue.timer);
+        msg.textContent = (await flush()) ? "연결됐어요. 시험 반응을 보냈어요." : connText();
+      } }),
+      gh.token ? el("button", { class: "btn ghost", text: "연결 끊기", onclick: () => { localStorage.removeItem(GH_STORE); msg.textContent = "연결을 끊었어요."; syncStatus(); } }) : null),
+    msg,
+  ]);
+}
+window.addEventListener("online", () => flush());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 
 // ── 사진: 화면에 보일 때 풀어서 붙인다 ──────────────────────────────────
 const urls = new Map();
@@ -141,10 +237,44 @@ function pieceCap(item, n) {
 function chips(items) {
   return el("div", { class: "chips" }, items.map((i) => el("span", { style: `background:${i.hex}`, title: i.color })));
 }
-function lookActions(look, items) {
-  return el("div", { class: "actions" },
-    el("button", { class: "btn fill", text: "입었음 · 기록 문장 복사", onclick: () => copy(wornText(look.pieces, look.title), "복사했어요. Claude에게 붙여 넣으세요.") }),
-    el("button", { class: "btn", text: "내 코디로 담기", onclick: () => { saveLook(look.title, look.pieces); toast("옷장 › My Looks에 담았어요."); } }));
+// 코디 반응: 입었음(그날 코디만)·좋아·별로와 이유. 누르면 바로 저장되고 잠시 뒤 한 번에 보낸다.
+function reactBar(look, day, canWear, wx) {
+  const key = `${day}|${look.pieces.join(" ")}`;  // 아침 갱신으로 코디가 바뀌어도 반응이 다른 코디로 옮겨 붙지 않게
+  const root = el("div", { class: "react" });
+  const draw = () => {
+    const s = load(REACT_STORE, {})[key] || {};
+    const set = (patch) => {
+      const all = load(REACT_STORE, {});
+      const cur = { ...(all[key] || {}), ...patch };
+      all[key] = cur;
+      const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+      for (const k of Object.keys(all)) if (k.slice(0, 10) < old) delete all[k];
+      keep(REACT_STORE, all);
+      enqueue({ t: "look", day, n: look.n, title: look.title, pieces: look.pieces, worn: !!cur.worn, verdict: cur.verdict || null, tags: cur.tags || [], wx });
+      if (patch.worn) toast("입었음으로 남겼어요.");
+      draw();
+    };
+    const tog = (label, on, fn, cls = "rb") => el("button", { class: cls + (on ? " on" : ""), text: label, onclick: fn, "aria-pressed": on ? "true" : "false" });
+    const verdict = (v) => () => set({ verdict: s.verdict === v ? null : v, tags: [] });
+    const tags = s.verdict === "good" ? GOOD_TAGS : BAD_TAGS;
+    const flip = (t) => () => set({ tags: (s.tags || []).includes(t) ? s.tags.filter((x) => x !== t) : [...(s.tags || []), t] });
+    root.replaceChildren(...[
+      el("div", { class: "rb-row" },
+        canWear ? tog("입었음", s.worn, () => set({ worn: !s.worn })) : null,
+        tog("좋아", s.verdict === "good", verdict("good")),
+        tog("별로", s.verdict === "bad", verdict("bad"))),
+      s.verdict ? el("div", { class: "rb-tags" }, el("span", { class: "rb-q", text: s.verdict === "good" ? "좋았던 점" : "아쉬운 점" }),
+        tags.map((t) => tog(t, (s.tags || []).includes(t), flip(t), "rtag"))) : null,
+      el("div", { class: "rb-more" },
+        el("a", { text: "Claude에게 자세히", onclick: () => copy(wornText(look.pieces, look.title) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요.") }),
+        el("a", { text: "내 코디로 담기", onclick: () => { saveLook(look.title, look.pieces); toast("옷장 › My Looks에 담았어요."); } }))].filter(Boolean));
+  };
+  draw();
+  return root;
+}
+const wxText = () => `${D.weather.sky} ${Math.round(D.weather.low)}–${Math.round(D.weather.high)}°`;
+function lookActions(look) {
+  return reactBar(look, D.day.date, D.day.when === "Today", wxText());
 }
 function bigLook(look) {
   const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
@@ -202,6 +332,7 @@ function today() {
     cover(),
     D.looks[0] ? bigLook(D.looks[0]) : null,
     D.looks.length > 1 ? el("section", {}, sec("Also", "다른 두 가지"), D.looks.slice(1).map(altLook)) : null,
+    earlierSection(),
     el("section", {}, sec("New In", "매장 신상품 · 점수순", fresh.length ? String(fresh.length) : null),
       fresh.length ? fresh.slice(0, 3).map(newRow) : empty("Nothing new yet.", `지난 7일 새로 올라온 상품이 없어요. 마지막 확인 ${Object.values(n.checked).map(md).sort().pop() || "-"}`),
       el("a", { class: "more", href: "#new", text: "신상품 전체 →" })),
@@ -210,10 +341,24 @@ function today() {
     colophon(),
   ];
 }
+// 저녁(내일 코디가 뜬 뒤)에도 오늘 아침에 본 코디에 ‘입었음’을 남길 수 있게
+function earlierSection() {
+  const e = D.earlier;
+  if (!e || !e.looks || !e.looks.length) return null;
+  return el("section", {}, sec("Worn Today?", `오늘(${e.label}) 아침 코디 기록`),
+    el("p", { class: "small", text: "오늘 입은 코디가 있으면 ‘입었음’을 눌러 두세요. 다른 옷을 입었다면 Claude에게 말해 주세요." }),
+    e.looks.map((look) => {
+      const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
+      return el("div", { class: "alt-look" },
+        el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title),
+        el("div", { class: "row4" }, items.map((i) => { const b = photo(i); b.onclick = () => showItem(i.id); return b; })),
+        reactBar(look, e.date, true, e.wx || ""));
+    }));
+}
 function colophon() {
   return el("p", { class: "colophon" }, `TBH DY's Choice · ${D.issue} · ${D.built} 갱신`, el("br"),
     "코디는 날씨·보유·핏·색 규칙으로 고른 제안입니다. 깊은 판단은 Claude에게.", el("br"),
-    `날씨: ${D.weather.source}`);
+    `날씨: ${D.weather.source}`, el("br"), connLine());
 }
 
 // ── 신상품 ──────────────────────────────────────────────────────────────
@@ -263,8 +408,89 @@ function readsView() {
 const closetState = { slot: "all", only: "" };
 function closetSeg(on) {
   const link = (h, t, i) => el("a", { href: h, class: on === h ? "on" : "" }, t, i ? el("i", { text: i }) : null);
-  return el("nav", { class: "seg" }, link("#closet", "Pieces", String(D.taste.count)), link("#closet/taste", "Taste"),
+  const left = cardQueue().length;
+  return el("nav", { class: "seg" }, link("#closet", "Pieces", String(D.taste.count)),
+    left ? link("#closet/cards", "빈칸", String(left)) : null, link("#closet/taste", "Taste"),
     link("#closet/gaps", "빈자리"), link("#closet/looks", "My Looks", String(savedLooks().length || "")));
+}
+
+// ── 빈칸 채우기 카드: 핏·손이 가는 정도 ‘모름’, 확인 안 된 무늬 속 색 ─────────────
+const SKIP_STORE = "tbh.skip";  // 이번에 건너뛴 옷(창을 닫으면 다시 나옴)
+const PAT_COLORS = ["블랙", "차콜", "그레이", "네이비", "브라운", "그린", "버건디", "화이트"];
+function needsOf(i, answered) {
+  const need = [];
+  if (i.pat && i.pat.confirmed == null && !(`${i.id}|pattern` in answered)) need.push("pattern");
+  if (i.slot !== "acc" && (!i.fit || i.fit === "모름") && !(`${i.id}|fit` in answered)) need.push("fit");
+  if ((!i.freq || i.freq === "모름") && !(`${i.id}|freq` in answered)) need.push("freq");
+  return need;
+}
+function cardQueue() {
+  const answered = load(CARD_STORE, {});
+  const order = ["outer", "top", "bottom", "shoes", "acc"];
+  const skipped = JSON.parse(sessionStorage.getItem(SKIP_STORE) || "[]");
+  return D.items.filter((i) => i.status === "보유" && needsOf(i, answered).length)
+    .sort((a, b) => skipped.includes(a.id) - skipped.includes(b.id) || !!b.pat - !!a.pat
+      || order.indexOf(a.slot) - order.indexOf(b.slot) || a.id.localeCompare(b.id));
+}
+function cardsView() {
+  const root = el("div");
+  const total = D.items.filter((i) => i.status === "보유" && needsOf(i, {}).length).length;
+  const draw = () => {
+    const queue = cardQueue(), answered = load(CARD_STORE, {});
+    const head = [sec("Fill In", "빈칸 채우기"), closetSeg("#closet/cards"),
+      el("div", { class: "progress" }, el("i", { style: `width:${total ? ((total - queue.length) / total) * 100 : 100}%` })),
+      el("p", { class: "count", text: `${total - queue.length} / ${total} · 답은 노트북 갱신 때 대장에 들어가요` }), connLine()];
+    if (!queue.length) return root.replaceChildren(...head, empty("All filled.", "지금은 채울 빈칸이 없어요. 새 옷이 생기면 다시 나타나요."), colophon());
+    const i = queue[0], need = needsOf(i, answered);
+    const answer = (kind, value, extra = {}) => {
+      const all = load(CARD_STORE, {});
+      all[`${i.id}|${kind}`] = value;
+      keep(CARD_STORE, all);
+      enqueue({ t: kind, id: i.id, v: value, ...extra });
+      draw();
+    };
+    const row = (kind, values) => el("div", { class: "rb-row" }, values.map((v) => el("button", { class: "rb", text: v, onclick: () => answer(kind, v) })));
+    const qs = [];
+    if (need.includes("pattern")) {
+      const p = i.pat;
+      if (p.accents && p.accents.length) {
+        qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: `무늬 속 색이 맞나요? 바탕 ${p.base} · 작은 색 ${p.accents.join("·")}` }),
+          el("p", { class: "small", text: `${p.kind} · ${p.seen}` }),
+          el("div", { class: "rb-row" },
+            el("button", { class: "rb", text: "맞아요", onclick: () => answer("pattern", "맞음", { ok: true }) }),
+            el("button", { class: "rb", text: "아니에요", onclick: () => answer("pattern", "아님", { ok: false }) }))));
+      } else {
+        const picked = new Set();
+        qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: `${p.kind} 속에 보이는 색을 골라 주세요 · 바탕 ${p.base}` }),
+          el("div", { class: "rb-tags" }, PAT_COLORS.map((c) => el("button", { class: "rtag", text: c, onclick: (ev) => {
+            picked.has(c) ? picked.delete(c) : picked.add(c);
+            ev.currentTarget.classList.toggle("on");
+          } }))),
+          el("div", { class: "rb-row", style: "margin-top:8px" },
+            el("button", { class: "rb", text: "이 색들이 맞아요", onclick: () => picked.size ? answer("pattern", "고름", { accents: [...picked] }) : toast("색을 하나 이상 골라 주세요.") }))));
+      }
+    }
+    if (need.includes("fit")) qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: "입었을 때 핏은?" }), row("fit", ["좋음", "보통", "불편"])));
+    if (need.includes("freq")) qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: "얼마나 손이 가요?" }), row("freq", ["자주", "가끔", "거의 안 입음"])));
+    const box = photo(i, "contain card-ph");
+    box.onclick = () => zoom([i]);
+    root.replaceChildren(...head,
+      el("article", { class: "card" }, box,
+        el("div", { class: "brand", style: "margin-top:12px", text: `${i.id} · ${i.cat} · ${i.color}` }),
+        el("h3", { class: "card-name", text: `${i.brand} ${i.name}` }),
+        i.meas || i.size ? el("p", { class: "small", text: i.meas || `사이즈 ${i.size}` }) : null,
+        qs,
+        el("div", { class: "rb-more" }, el("a", { text: "건너뛰기", onclick: () => {
+          const s = JSON.parse(sessionStorage.getItem(SKIP_STORE) || "[]");
+          sessionStorage.setItem(SKIP_STORE, JSON.stringify([...s.filter((x) => x !== i.id), i.id]));
+          draw();
+        } }), el("a", { text: "자세히 보기", onclick: () => showItem(i.id) }))),
+      colophon());
+    if (draw.last && draw.last !== i.id) window.scrollTo(0, 0);  // 다음 옷으로 넘어갈 때만 맨 위로
+    draw.last = i.id;
+  };
+  draw();
+  return root;
 }
 const FAM_ORDER = ["black", "charcoal", "grey", "navy", "indigo", "denim", "blue", "brown", "beige", "white", "olive", "violet", "yellow", "other"];
 function cell(i, onclick) {
@@ -283,13 +509,17 @@ function closetView() {
       || FAM_ORDER.indexOf(a.fam) - FAM_ORDER.indexOf(b.fam) || a.L - b.L);
     const btn = (key, val, label) => el("button", { class: closetState[key] === val ? "on" : "", text: label,
       onclick: () => { closetState[key] = closetState[key] === val && key === "only" ? "" : val; draw(); } });
-    root.replaceChildren(
+    const left = cardQueue().length;
+    root.replaceChildren(...[
       sec("Wardrobe", "지금 가진 옷"), closetSeg("#closet"),
+      left ? el("a", { class: "banner", href: "#closet/cards" },
+        el("span", {}, el("b", { text: "빈칸 채우기" }), el("small", { text: "핏·손이 가는 정도·무늬 색 · 한 벌에 두세 번 탭" })),
+        el("i", { text: `${left} →` })) : null,
       el("div", { class: "filters" }, btn("slot", "all", "전체"), SLOTS.map(([k, t]) => btn("slot", k, t)), btn("slot", "acc", "소품")),
       el("div", { class: "filters", style: "margin-top:-6px" }, btn("only", "often", "자주 입음"), btn("only", "fit", "핏 좋음"), btn("only", "unknown", "보유 확인 필요")),
       el("p", { class: "count", text: `${list.length} pieces · 색 순서` }),
       el("div", { class: "grid" }, list.map((i) => cell(i))),
-      colophon());
+      colophon()].filter(Boolean));
   };
   draw();
   return root;
@@ -425,7 +655,7 @@ function looksView() {
 function buyView() {
   const b = D.buying, t = D.taste;
   const strong = (v) => /살 만|시착|구매/.test(v);
-  const limitKo = { coat: "코트", trousers: "슬랙스", denim: "데님", knit: "니트" };
+  const limitKo = { coat: "코트", trousers: "슬랙스", denim: "데님", knit: "니트", shoes: "구두·부츠" };
   return [
     sec("Buying", "살까 말까 기록"),
     el("p", { class: "lede", text: "Claude와 나눈 구매 상담의 결론이 여기에 쌓여요. 새 상품은 링크를 Claude에게 보내 사이즈와 중복을 함께 봅니다." }),
@@ -485,10 +715,11 @@ function showItem(id) {
 
 // ── 길 찾기 ─────────────────────────────────────────────────────────────
 const VIEWS = { today, new: newView, reads: readsView, closet: closetView, "closet/taste": tasteView,
-  "closet/gaps": gapsView, "closet/looks": looksView, buy: buyView };
+  "closet/gaps": gapsView, "closet/looks": looksView, "closet/cards": cardsView, buy: buyView };
 function route() {
   const hash = location.hash.slice(1) || "today";
   const view = VIEWS[hash] || today;
+  closeSheet();  // 다른 화면으로 가면 열린 창을 닫는다
   $("#app").replaceChildren(...[view()].flat(3).filter(Boolean));
   const tab = hash.split("/")[0];
   for (const a of document.querySelectorAll(".tabs a")) a.classList.toggle("on", a.dataset.tab === tab);
@@ -502,7 +733,7 @@ async function start() {
   const stored = JSON.parse(localStorage.getItem(KEY_STORE) || "null");
   if (stored && stored.salt === lock.salt) {
     try {
-      KEY = await crypto.subtle.importKey("raw", b64(stored.raw), "AES-GCM", true, ["decrypt"]);
+      KEY = await crypto.subtle.importKey("raw", b64(stored.raw), "AES-GCM", true, ["encrypt", "decrypt"]);
       return show(await loadData());
     } catch { localStorage.removeItem(KEY_STORE); }
   }
@@ -531,6 +762,7 @@ function show(data) {
   $("#top").hidden = $("#tabs").hidden = false;
   window.addEventListener("hashchange", route);
   route();
+  flush();  // 지난번에 못 보낸 반응이 있으면 지금
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeSheet(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
