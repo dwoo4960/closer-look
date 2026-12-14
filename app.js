@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612150204";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612150250";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -194,10 +194,10 @@ const seen = new IntersectionObserver((entries) => {
     imageUrl(img.dataset.k).then((u) => { img.src = u; img.onload = () => img.classList.add("on"); });
   }
 }, { rootMargin: "300px" });
-function photo(item, cls = "") {
+function photo(item, cls = "", big = false) {
   const box = el("div", { class: "ph " + cls });
   if (item && item.img) {
-    const img = el("img", { alt: `${item.brand} ${item.name}`, "data-k": item.img.k });
+    const img = el("img", { alt: `${item.brand} ${item.name}`, "data-k": big && item.img.l ? item.img.l : item.img.k });
     box.append(img);
     seen.observe(img);
   } else if (item) {
@@ -210,7 +210,7 @@ async function zoom(list, index = 0) {
   const withImg = list.filter((i) => i && i.img);
   if (!withImg.length) return;
   const start = Math.max(0, withImg.indexOf(list[index]));
-  const dataSource = await Promise.all(withImg.map(async (i) => ({ src: await imageUrl(i.img.k), width: i.img.w, height: i.img.h, alt: i.name })));
+  const dataSource = await Promise.all(withImg.map(async (i) => ({ src: await imageUrl(i.img.l || i.img.k), width: i.img.lw || i.img.w, height: i.img.lh || i.img.h, alt: i.name })));
   new PhotoSwipe({ dataSource, index: start, bgOpacity: 0.96, showHideAnimationType: "fade" }).init();
 }
 
@@ -225,15 +225,14 @@ function wornText(ids, label) {
 function cover() {
   const w = D.weather, look = D.looks[0];
   const p = w.periods || {};
-  const cell = (k) => el("div", {}, k, el("b", { text: p[k] ? `${Math.round(p[k].temp)}°` : "–" }),
-    el("small", { text: p[k] ? `체감 ${Math.round(p[k].feels)}°` : "" }));
-  const rain = w.kinds && w.kinds.length ? `${w.kinds.join("·")} ${w.rain ? w.rain + "mm" : ""}` : "강수 없음";
+  const feels = ["아침", "낮", "저녁"].filter((k) => p[k]).map((k) => `${k} ${Math.round(p[k].feels)}°`).join(" ");
+  const rain = w.kinds && w.kinds.length ? `${w.kinds.join("·")} ${w.pop}%` : w.pop >= 30 ? `비 ${w.pop}%` : "";
+  const line = [`${w.sky} ${Math.round(w.low)}–${Math.round(w.high)}°`, feels && `체감 ${feels}`, rain, w.rule].filter(Boolean).join(" · ");
   return el("section", { class: "cover" },
-    el("div", { class: "dateline" }, el("span", { class: "date", text: D.day.label }), el("span", { class: "day", text: D.day.dow })),
-    el("div", { class: "kicker", text: `${D.day.when} · ${D.day.ko} · 서울 ${w.sky} ${Math.round(w.low)}–${Math.round(w.high)}°` }),
+    el("div", { class: "dateline" }, el("span", { class: "date", text: D.day.label }), el("span", { class: "day", text: D.day.dow }),
+      el("span", { class: "when", text: D.day.ko })),
     look ? el("h1", {}, look.head[0], el("br"), look.head[1]) : el("h1", { text: "오늘은 코디 자료가 없어요." }),
-    el("div", { class: "wx" }, cell("아침"), cell("낮"), cell("저녁")),
-    el("p", { class: "wx-note", text: `${rain} · 강수 확률 ${w.pop}% · 바람 최대 ${w.wind}m/s` }),
+    el("p", { class: "wx-line", text: line }),
     sitStrip());
 }
 // 상황: 노트북이 캘린더 일정으로 정한 것. 제목은 노트북에만 있고 여기엔 시각·분류·제목 해시만 온다.
@@ -255,13 +254,13 @@ function sitStrip() {
   if (!s) return null;
   const ev = s.events.find((e) => e.sit === s.main && !e.online);
   const when = s.dayFix !== "자동" ? "하루 전체" : ev ? ev.time : s.events.length ? "" : "일정 없음";
-  const say = (D.day.sits.find(([k]) => k === s.main) || [])[1] || "";
   const calendar = s.status === "캘린더 읽음" ? "" : ` · 캘린더: ${s.status}`;
+  const small = [s.pending ? "다음 갱신부터 반영돼요" : "", calendar.replace(/^ · /, "")].filter(Boolean).join(" · ");
   return el("button", { class: "sit", onclick: sitSheet },
     el("span", { class: "sit-k", text: "Occasion" }),
     el("span", { class: "sit-v" }, el("b", { text: s.main }), when ? ` · ${when}` : ""),
     el("i", { text: "바꾸기" }),
-    el("small", { text: (s.pending ? "고친 상황은 다음 갱신(저녁 8:40·아침 7:00)부터 코디에 반영돼요." : say) + calendar }));
+    small ? el("small", { text: small }) : null);
 }
 function sitSheet() {
   const s = sitState();
@@ -286,10 +285,6 @@ function sitSheet() {
       opts(`e:${e.key}`, e.sit))),
     s.events.length ? null : el("p", { class: "small", style: "margin-top:12px", text: s.status === "캘린더 읽음" ? "이 날은 캘린더 일정이 없어요." : `캘린더: ${s.status}` }),
   ].filter(Boolean));
-}
-function pieceCap(item, n) {
-  return el("div", { class: "cap" }, el("div", { class: "no", text: String(n).padStart(2, "0") }),
-    el("div", { class: "brand", text: item.brand }), el("div", { class: "name", text: item.name }));
 }
 function chips(items) {
   return el("div", { class: "chips" }, items.map((i) => el("span", { style: `background:${i.hex}`, title: i.color })));
@@ -319,12 +314,12 @@ function reactBar(look, day, canWear, wx) {
       el("div", { class: "rb-row" },
         canWear ? tog("입었음", s.worn, () => set({ worn: !s.worn })) : null,
         tog("좋아", s.verdict === "good", verdict("good")),
-        tog("별로", s.verdict === "bad", verdict("bad"))),
+        tog("별로", s.verdict === "bad", verdict("bad")),
+        el("button", { class: "rb rb-more-b", text: "⋯", "aria-label": "더 보기", onclick: () => openSheet("이 코디로", el("div", { class: "menu" },
+          el("button", { text: "내 코디로 담기", onclick: () => { saveLook(look.title, look.pieces); closeSheet(); toast("옷장 › My Looks에 담았어요."); } }),
+          el("button", { text: "Claude에게 자세히 묻기 · 문장 복사", onclick: () => { closeSheet(); copy(wornText(look.pieces, look.title) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요."); } }))) })),
       s.verdict ? el("div", { class: "rb-tags" }, el("span", { class: "rb-q", text: s.verdict === "good" ? "좋았던 점" : "아쉬운 점" }),
-        tags.map((t) => tog(t, (s.tags || []).includes(t), flip(t), "rtag"))) : null,
-      el("div", { class: "rb-more" },
-        el("a", { text: "Claude에게 자세히", onclick: () => copy(wornText(look.pieces, look.title) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요.") }),
-        el("a", { text: "내 코디로 담기", onclick: () => { saveLook(look.title, look.pieces); toast("옷장 › My Looks에 담았어요."); } }))].filter(Boolean));
+        tags.map((t) => tog(t, (s.tags || []).includes(t), flip(t), "rtag"))) : null].filter(Boolean));
   };
   draw();
   return root;
@@ -336,19 +331,18 @@ function lookActions(look) {
 function bigLook(look) {
   const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
   const hero = items[0], rest = items.slice(1);
-  const heroBox = photo(hero, "hero");
-  heroBox.append(el("span", { class: "tag", text: `01 ${hero.brand} — ${SLOT_KO[hero.slot]}` }));
+  const heroBox = photo(hero, "hero", true);
+  heroBox.append(el("span", { class: "tag", text: hero.brand }));
   heroBox.addEventListener("click", () => zoom(items, 0));
   return el("section", {},
     sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"),
-    el("h3", { class: "look-title", text: `Look 0${look.n} — ${look.title}` }),
+    el("h3", { class: "look-title", text: look.title }),
     heroBox,
     el("div", { class: "pieces" }, rest.map((i, n) => {
       const box = photo(i);
       box.addEventListener("click", () => zoom(items, n + 1));
-      return el("div", {}, box, el("a", { onclick: () => showItem(i.id), style: "cursor:pointer;text-decoration:none" }, pieceCap(i, n + 2)));
+      return el("div", {}, box, el("a", { class: "cap", onclick: () => showItem(i.id) }, el("div", { class: "brand", text: i.brand })));
     })),
-    chips(items),
     el("p", { class: "note", text: look.note }),
     lookActions(look, items));
 }
@@ -356,8 +350,8 @@ function altLook(look) {
   const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
   const wake = look.wake && ITEMS[look.wake.id];
   return el("div", { class: "alt-look" },
-    el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title),
-    wake ? el("p", { class: "wake" }, el("b", { text: "잠든 옷 깨우기" }), ` · ${wake.brand} ${wake.name} — ${look.wake.why}`) : null,
+    el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title,
+      wake ? el("span", { class: "wake", text: ` · 잠든 옷 깨우기(${look.wake.why})` }) : null),
     el("div", { class: "row4" }, items.map((i) => {
       const b = photo(i);
       b.onclick = () => showItem(i.id);
@@ -390,18 +384,17 @@ function readList(rows, plain) {
       el("span", { class: "src", text: [r.source, md(r.date).replace("-", "."), ...(r.tags || []).slice(0, 3)].join(" · ") })))));
 }
 function today() {
-  const n = D.newin, t = D.trends;
-  const fresh = n.fresh.filter((p) => !p.excluded);
+  const fresh = D.newin.fresh.filter((p) => !p.excluded);
   return [
     cover(),
     D.looks[0] ? bigLook(D.looks[0]) : null,
-    D.looks.length > 1 ? el("section", {}, sec("Also", "다른 두 가지"), D.looks.slice(1).map(altLook)) : null,
+    D.looks.length > 1 ? el("section", {}, sec("Also", "다른 코디"), D.looks.slice(1).map(altLook)) : null,
     earlierSection(),
-    el("section", {}, sec("New In", "매장 신상품 · 점수순", fresh.length ? String(fresh.length) : null),
-      fresh.length ? fresh.slice(0, 3).map(newRow) : empty("Nothing new yet.", `지난 7일 새로 올라온 상품이 없어요. 마지막 확인 ${Object.values(n.checked).map(md).sort().pop() || "-"}`),
-      el("a", { class: "more", href: "#new", text: "신상품 전체 →" })),
-    el("section", {}, sec("Reading", "내 취향이 걸린 기사"), readList(t.picks.slice(0, 3)),
-      el("a", { class: "more", href: "#reads", text: "트렌드 전체 →" })),
+    fresh.length ? el("section", {}, sec("New In", "매장 신상품", String(fresh.length)),
+      el("div", { class: "newstrip" }, fresh.slice(0, 3).map((p) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" },
+        (() => { const box = el("div", { class: "ph" }); if (p.img) { const img = el("img", { alt: p.name, loading: "lazy", referrerpolicy: "no-referrer", src: p.img }); img.onload = () => img.classList.add("on"); box.append(img); } return box; })(),
+        el("div", { class: "brand", text: p.brand }), el("div", { class: "price", text: won(p.price) })))),
+      el("a", { class: "more", href: "#new", text: "신상품 전체 →" })) : null,
     colophon(),
   ];
 }
@@ -409,8 +402,7 @@ function today() {
 function earlierSection() {
   const e = D.earlier;
   if (!e || !e.looks || !e.looks.length) return null;
-  return el("section", {}, sec("Worn Today?", `오늘(${e.label}) 아침 코디 기록`),
-    el("p", { class: "small", text: "오늘 입은 코디가 있으면 ‘입었음’을 눌러 두세요. 다른 옷을 입었다면 Claude에게 말해 주세요." }),
+  return el("section", {}, sec("Worn Today?", `오늘(${e.label}) 아침 코디`),
     e.looks.map((look) => {
       const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
       return el("div", { class: "alt-look" },
@@ -420,9 +412,7 @@ function earlierSection() {
     }));
 }
 function colophon() {
-  return el("p", { class: "colophon" }, `TBH DY's Choice · ${D.issue} · ${D.built} 갱신`, el("br"),
-    "코디는 날씨·보유·핏·색 규칙으로 고른 제안입니다. 깊은 판단은 Claude에게.", el("br"),
-    `날씨: ${D.weather.source} · 화면 ${BUILD}`, el("br"), connLine());
+  return el("p", { class: "colophon" }, `${D.built} 갱신 · 날씨 ${D.weather.source} · 화면 ${BUILD}`, el("br"), connLine());
 }
 
 // ── 신상품 ──────────────────────────────────────────────────────────────
@@ -536,7 +526,7 @@ function cardsView() {
     }
     if (need.includes("fit")) qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: "입었을 때 핏은?" }), row("fit", ["좋음", "보통", "불편"])));
     if (need.includes("freq")) qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: "얼마나 손이 가요?" }), row("freq", ["자주", "가끔", "거의 안 입음"])));
-    const box = photo(i, "contain card-ph");
+    const box = photo(i, "card-ph", true);
     box.onclick = () => zoom([i]);
     root.replaceChildren(...head,
       el("article", { class: "card" }, box,
@@ -760,7 +750,7 @@ function showItem(id) {
     ...D.plan.filter((l) => l.items.includes(id)).map((l) => `스타일리스트 예시 · ${l.name}`),
     ...savedLooks().filter((l) => l.ids.includes(id)).map((l) => `내 코디 · ${l.name}`),
   ];
-  const box = photo(i);
+  const box = photo(i, "", true);
   box.onclick = () => zoom([i]);
   const row = (k, v) => (v ? [el("dt", { text: k }), el("dd", {}, v)] : null);
   openSheet(`${i.id} · ${i.cat}`, el("div", { class: "detail" },
@@ -769,6 +759,7 @@ function showItem(id) {
     el("h3", { text: i.name }),
     el("dl", { class: "spec" },
       row("색", el("span", {}, el("span", { class: "dot", style: `background:${i.hex}` }), i.color)),
+      row("계절", i.season ? `${i.season}${i.season !== "사계절" && i.season_why && i.season_why.length ? " · " + i.season_why.join(", ") : ""}` : ""),
       row("사이즈", i.size), row("핏", i.fit), row("손이 감", i.freq), row("상태", i.status === "보유" ? "보유" : "보유 여부 확인 필요"),
       row("소재", i.mat), row("실측 cm", i.meas), row("착용감", i.memo), row("메모", i.note)),
     inLooks.length ? [sub("이 옷이 들어간 코디"), el("ul", { class: "shelf" }, inLooks.map((t) => el("li", {}, el("span", { class: "n", text: t }))))] : null,
