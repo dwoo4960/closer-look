@@ -10,7 +10,9 @@ const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
 const REACT_STORE = "tbh.react";  // 코디별 내 반응(버튼 상태)
 const CARD_STORE = "tbh.cards";   // 빈칸 카드에 답한 것
 const REPO = "dwoo4960/closer-look";
-const BUILD = "202612150124";  // 갱신 때 판 번호로 바뀐다
+// 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
+const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
+const BUILD = "202612150131";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -124,7 +126,7 @@ async function flush() {
     const res = await fetch(`${api()}/repos/${REPO}/contents/${name}`, {
       method: "PUT",
       headers: { Authorization: `Bearer ${gh.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
-      body: JSON.stringify({ message: `반응 ${batch.length}개`, branch: "inbox", content: toB64(body) }),
+      body: JSON.stringify({ message: `반응 ${batch.length}개`, branch: "inbox", content: toB64(body), author: WHO, committer: WHO }),
     });
     if (!res.ok) throw new Error(res.status === 401 ? "토큰이 맞지 않거나 만료됨(401)" : res.status === 403 || res.status === 404 ? `closer-look에 쓸 권한이 없음(${res.status})` : `보내기 실패(${res.status})`);
     keep(QUEUE_STORE, load(QUEUE_STORE, []).slice(batch.length));
