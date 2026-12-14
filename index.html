@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f2ed">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TBH">
+<title>TBH DY's Choice</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="vendor/photoswipe/photoswipe.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<section class="lock" id="lock" hidden>
+  <div class="lock-in">
+    <p class="lock-kicker">Private Issue · 개인 옷장</p>
+    <h1 class="lock-logo"><b>TBH</b><i>DY's Choice</i></h1>
+    <form id="lock-form" autocomplete="on">
+      <input type="text" name="username" value="tbh" autocomplete="username" hidden>
+      <label for="pw">비밀번호</label>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Open</button>
+      <p class="lock-msg" id="lock-msg" role="status"></p>
+    </form>
+    <p class="lock-foot">이 휴대폰에서 한 번만 입력하면 됩니다.</p>
+  </div>
+</section>
+<header class="top" id="top" hidden>
+  <a class="logo" href="#today"><b>TBH</b><i>DY's Choice</i></a>
+  <span class="issue" id="issue"></span>
+</header>
+<main class="wrap" id="app"></main>
+<div class="tabs" id="tabs" hidden><nav>
+  <a href="#today" data-tab="today">오늘</a>
+  <a href="#new" data-tab="new">신상품</a>
+  <a href="#reads" data-tab="reads">트렌드</a>
+  <a href="#closet" data-tab="closet">옷장</a>
+  <a href="#buy" data-tab="buy">구매</a>
+</nav></div>
+<div class="sheet" id="sheet" hidden><div class="sheet-bg" data-close></div><div class="sheet-in" id="sheet-in"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
