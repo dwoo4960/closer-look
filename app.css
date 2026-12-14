@@ -317,3 +317,16 @@ button { font: inherit; color: inherit; }
 .q { margin-top: 18px; }
 .q-t { font: 15px var(--serif-ko); margin: 0 0 8px; }
 .conn { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; font: 10px var(--mono); color: var(--sub); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+/* 상황(6단계 ②) */
+.sit { display: grid; grid-template-columns: auto 1fr auto; gap: 3px 12px; align-items: baseline; width: 100%; margin-top: 14px; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.sit-k { font: 10px var(--mono); letter-spacing: .06em; color: var(--sub); text-transform: uppercase; }
+.sit-v { font: 14px var(--serif-ko); }
+.sit-v b { font-weight: 600; }
+.sit i { font: 14px var(--serif-en); color: var(--sub); text-decoration: underline; text-underline-offset: 3px; }
+.sit small { grid-column: 2 / 4; font-size: 11px; color: var(--sub); }
+.sit-row { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.sit-row b { font: 600 14px var(--serif-ko); }
+.sit-row small { display: block; font-size: 11px; color: var(--sub); margin-top: 3px; }
+.alt-look p.wake { margin: 6px 0 0; font-size: 12px; }
+.wake b { font-weight: 600; color: var(--ink); }
+.wk { position: absolute; left: 4px; top: 4px; font: 9px var(--mono); letter-spacing: .04em; background: var(--ink); color: var(--paper); padding: 2px 5px; }

@@ -9,10 +9,12 @@ const GH_STORE = "tbh.gh";        // 반응을 보낼 GitHub 토큰(이 휴대�
 const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
 const REACT_STORE = "tbh.react";  // 코디별 내 반응(버튼 상태)
 const CARD_STORE = "tbh.cards";   // 빈칸 카드에 답한 것
+const SIT_STORE = "tbh.sit";      // 휴대폰에서 고친 상황(다음 갱신 전까지 화면에 먼저 보인다)
+const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"];  // 하루에 여럿이면 앞쪽 기준(노트북과 같게)
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612150131";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612150155";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -231,7 +233,59 @@ function cover() {
     el("div", { class: "kicker", text: `${D.day.when} · ${D.day.ko} · 서울 ${w.sky} ${Math.round(w.low)}–${Math.round(w.high)}°` }),
     look ? el("h1", {}, look.head[0], el("br"), look.head[1]) : el("h1", { text: "오늘은 코디 자료가 없어요." }),
     el("div", { class: "wx" }, cell("아침"), cell("낮"), cell("저녁")),
-    el("p", { class: "wx-note", text: `${rain} · 강수 확률 ${w.pop}% · 바람 최대 ${w.wind}m/s` }));
+    el("p", { class: "wx-note", text: `${rain} · 강수 확률 ${w.pop}% · 바람 최대 ${w.wind}m/s` }),
+    sitStrip());
+}
+// 상황: 노트북이 캘린더 일정으로 정한 것. 제목은 노트북에만 있고 여기엔 시각·분류·제목 해시만 온다.
+function sitState() {
+  const s = D.day.sit;
+  if (!s) return null;
+  const mine = load(SIT_STORE, {});
+  for (const k of Object.keys(mine)) if (Date.now() - mine[k].at > 3 * 864e5) delete mine[k];
+  keep(SIT_STORE, mine);
+  const pick = (id, server) => (id in mine ? mine[id].v : server);
+  const events = s.events.map((e) => ({ ...e, sit: pick(`e:${e.key}`, e.sit) }));
+  const dayFix = pick(`d:${D.day.date}`, s.auto ? "자동" : s.main);
+  const fromEvents = SIT_ORDER.find((k) => events.some((e) => e.sit === k && !e.online)) || "일상";
+  const pending = Object.keys(mine).some((k) => k === `d:${D.day.date}` || events.some((e) => k === `e:${e.key}`));
+  return { ...s, events, dayFix, main: dayFix !== "자동" ? dayFix : fromEvents, pending };
+}
+function sitStrip() {
+  const s = sitState();
+  if (!s) return null;
+  const ev = s.events.find((e) => e.sit === s.main && !e.online);
+  const when = s.dayFix !== "자동" ? "하루 전체" : ev ? ev.time : s.events.length ? "" : "일정 없음";
+  const say = (D.day.sits.find(([k]) => k === s.main) || [])[1] || "";
+  const calendar = s.status === "캘린더 읽음" ? "" : ` · 캘린더: ${s.status}`;
+  return el("button", { class: "sit", onclick: sitSheet },
+    el("span", { class: "sit-k", text: "Occasion" }),
+    el("span", { class: "sit-v" }, el("b", { text: s.main }), when ? ` · ${when}` : ""),
+    el("i", { text: "바꾸기" }),
+    el("small", { text: (s.pending ? "고친 상황은 다음 갱신(저녁 8:40·아침 7:00)부터 코디에 반영돼요." : say) + calendar }));
+}
+function sitSheet() {
+  const s = sitState();
+  const set = (id, v) => {
+    const all = load(SIT_STORE, {});
+    all[id] = { v, at: Date.now() };
+    keep(SIT_STORE, all);
+    enqueue({ t: "situation", id, v });
+    toast("다음 갱신부터 코디에 반영돼요.");
+    const strip = $(".sit");
+    if (strip) strip.replaceWith(sitStrip());
+    sitSheet();
+  };
+  const opts = (id, cur) => el("div", { class: "rb-tags" }, [...D.day.sits.map(([k]) => k), "자동"].map((k) =>
+    el("button", { class: "rtag" + (k === cur ? " on" : ""), text: k, onclick: () => set(id, k) })));
+  openSheet("상황 바꾸기", [
+    el("p", { class: "lede", style: "margin-top:12px", text: "일정 제목은 노트북에만 있어요. 여기엔 시각과 분류만 보여요. 고친 것은 다음 갱신(저녁 8:40·아침 7:00)부터 코디에 반영돼요." }),
+    el("div", { class: "sit-row" }, el("b", { text: "하루 전체" }), el("small", { text: "‘자동’이면 일정대로 정해요. 고르면 일정과 상관없이 이 날은 그 상황이에요." }), opts(`d:${D.day.date}`, s.dayFix)),
+    ...s.events.map((e) => el("div", { class: "sit-row" },
+      el("b", { text: e.time === "종일" ? "종일 일정" : `${e.time}–${e.end}` }),
+      el("small", { text: e.online ? "온라인 일정이라 옷차림 판단에서는 빼요." : "같은 제목의 반복 일정은 한 번 고치면 계속 적용돼요." }),
+      opts(`e:${e.key}`, e.sit))),
+    s.events.length ? null : el("p", { class: "small", style: "margin-top:12px", text: s.status === "캘린더 읽음" ? "이 날은 캘린더 일정이 없어요." : `캘린더: ${s.status}` }),
+  ].filter(Boolean));
 }
 function pieceCap(item, n) {
   return el("div", { class: "cap" }, el("div", { class: "no", text: String(n).padStart(2, "0") }),
@@ -300,9 +354,16 @@ function bigLook(look) {
 }
 function altLook(look) {
   const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
+  const wake = look.wake && ITEMS[look.wake.id];
   return el("div", { class: "alt-look" },
     el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title),
-    el("div", { class: "row4" }, items.map((i) => { const b = photo(i); b.onclick = () => showItem(i.id); return b; })),
+    wake ? el("p", { class: "wake" }, el("b", { text: "잠든 옷 깨우기" }), ` · ${wake.brand} ${wake.name} — ${look.wake.why}`) : null,
+    el("div", { class: "row4" }, items.map((i) => {
+      const b = photo(i);
+      b.onclick = () => showItem(i.id);
+      if (wake && i.id === wake.id) b.append(el("span", { class: "wk", text: "Wake" }));
+      return b;
+    })),
     el("p", { text: look.note }),
     lookActions(look, items));
 }
