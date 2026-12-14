@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612150346";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612150354";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -723,9 +723,14 @@ function buyView() {
         r.size ? el("span", { class: "mark", text: r.size }) : null, r.price ? el("span", { class: "mark soft", text: won(r.price) }) : null),
       el("p", { text: r.summary }))) : empty("No records.", "아직 상담 기록이 없어요."),
     sub(`도착을 기다리는 옷 · ${b.pending.length}`),
-    el("ul", { class: "shelf" }, b.pending.map((p) => el("li", {},
-      el("div", {}, el("div", { class: "b", text: p.brand }), el("div", { class: "n", text: p.name }), el("div", { class: "small", text: `${p.cat} · ${p.color} · ${p.size || "-"}` })),
-      el("span", { class: "p", style: `width:14px;height:14px;background:${p.hex};align-self:center` })))),
+    el("ul", { class: "shelf wait" }, b.pending.map((p) => {
+      const box = photo(p);
+      if (p.img) box.onclick = () => zoom(b.pending, b.pending.indexOf(p));
+      return el("li", {}, box,
+        el("div", {}, el("div", { class: "b", text: p.brand }), el("div", { class: "n", text: p.name }),
+          el("div", { class: "small", text: `${p.cat} · ${p.color} · ${p.size || "-"}` }),
+          p.cap ? el("div", { class: "cap", text: p.cap }) : null));
+    })),
     sub("살 때 보는 순서"),
     el("ol", { class: "steps" }, t.priorities.map((p) => el("li", { text: p }))),
     sub("마음속 가격 선 · 엄격한 예산은 아님"),

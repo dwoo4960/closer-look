@@ -156,6 +156,10 @@ button { font: inherit; color: inherit; }
 .shelf .b { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
 .shelf .n { font-family: var(--serif-ko); font-size: 13px; line-height: 1.45; }
 .shelf .p { font-family: var(--mono); font-size: 11px; color: var(--sub); white-space: nowrap; }
+.shelf.wait li { grid-template-columns: 76px 1fr; gap: 14px; align-items: center; }
+.shelf.wait .ph { aspect-ratio: 4 / 5; cursor: zoom-in; }
+.shelf.wait .ph img { transform: scale(1.04); } /* 작은 칸에서 줄일 때 가장자리에 생기는 점을 가린다 */
+.shelf.wait .cap { margin-top: 3px; font-size: 10px; color: var(--sub); }
 
 /* 읽을거리 */
 .reads { margin: 0; padding: 0; list-style: none; counter-reset: r; }
