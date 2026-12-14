@@ -10,6 +10,7 @@ const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
 const REACT_STORE = "tbh.react";  // 코디별 내 반응(버튼 상태)
 const CARD_STORE = "tbh.cards";   // 빈칸 카드에 답한 것
 const REPO = "dwoo4960/closer-look";
+const BUILD = "202612150124";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -358,7 +359,7 @@ function earlierSection() {
 function colophon() {
   return el("p", { class: "colophon" }, `TBH DY's Choice · ${D.issue} · ${D.built} 갱신`, el("br"),
     "코디는 날씨·보유·핏·색 규칙으로 고른 제안입니다. 깊은 판단은 Claude에게.", el("br"),
-    `날씨: ${D.weather.source}`, el("br"), connLine());
+    `날씨: ${D.weather.source} · 화면 ${BUILD}`, el("br"), connLine());
 }
 
 // ── 신상품 ──────────────────────────────────────────────────────────────
@@ -765,5 +766,19 @@ function show(data) {
   flush();  // 지난번에 못 보낸 반응이 있으면 지금
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeSheet(); });
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  // 새 판의 서비스 워커가 자리를 잡으면 한 번 다시 열어 새 화면을 쓴다(처음 설치 때는 그대로)
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (had && !sessionStorage.getItem("tbh.reloaded")) { sessionStorage.setItem("tbh.reloaded", "1"); location.reload(); }
+  });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+  // 홈 화면 앱은 다시 열어도 새로 읽지 않고 이어서 켜질 때가 많다: 돌아오면 새 판을 확인하고, 30분 넘게 두었으면 새로 연다
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) location.reload();
+    else navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+  });
+}
 start().catch((err) => { $("#app").replaceChildren(empty("Can't open.", "자료를 읽지 못했어요: " + err.message)); });
