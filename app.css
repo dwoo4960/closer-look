@@ -24,10 +24,10 @@ img { display: block; max-width: 100%; }
 button { font: inherit; color: inherit; }
 .wrap { max-width: 480px; margin: 0 auto; padding: 0 20px 120px; }
 
-/* 로고: TBH는 디돈 굵게, DY's Choice는 이탤릭 */
-.logo { text-decoration: none; display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+/* 로고: 윗줄 Closer Look은 디돈 굵게, 아랫줄 Mr. Woo's Closet은 이탤릭(한 줄로 두면 호수·갱신 시각과 부딪힌다) */
+.logo { text-decoration: none; display: inline-flex; flex-direction: column; gap: 4px; white-space: nowrap; }
 .logo b { font-family: var(--didone); font-weight: 700; font-size: 21px; letter-spacing: .02em; line-height: 1; }
-.logo i { font-family: var(--didone); font-style: italic; font-weight: 400; font-size: 15px; letter-spacing: .01em; }
+.logo i { font-family: var(--didone); font-style: italic; font-weight: 400; font-size: 14px; letter-spacing: .01em; line-height: 1; }
 
 /* 머리띠 */
 .top {
@@ -43,8 +43,8 @@ button { font: inherit; color: inherit; }
 .lock-in { width: 100%; max-width: 360px; }
 .lock-kicker { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--sub); text-transform: uppercase; margin: 0 0 18px; }
 .lock-logo { margin: 0 0 44px; line-height: .9; }
-.lock-logo b { display: block; font-family: var(--didone); font-weight: 700; font-size: 104px; letter-spacing: -.01em; }
-.lock-logo i { display: block; font-family: var(--didone); font-style: italic; font-weight: 400; font-size: 40px; margin-top: 6px; }
+.lock-logo b { display: block; font-family: var(--didone); font-weight: 700; font-size: min(100px, 26.4vw); letter-spacing: -.01em; }
+.lock-logo i { display: block; font-family: var(--didone); font-style: italic; font-weight: 400; font-size: min(40px, 10.6vw); margin-top: 16px; }
 .lock label { display: block; font-size: 11px; color: var(--sub); letter-spacing: .04em; }
 .lock input[type=password] {
   width: 100%; border: 0; border-bottom: 1px solid var(--ink); background: transparent; border-radius: 0;

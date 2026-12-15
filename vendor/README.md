@@ -7,7 +7,7 @@
 | Pretendard (`pretendard` 동적 부분집합) | 1.3.9 | 본문 | SIL OFL 1.1 |
 | Noto Serif KR (`@fontsource/noto-serif-kr`) | 5.3.2 | 한글 제목·명조 | SIL OFL 1.1 |
 | Instrument Serif (`@fontsource/instrument-serif`) | 5.3.1 | 영문 꼭지 제목·날짜 | SIL OFL 1.1 |
-| Bodoni Moda (`@fontsource/bodoni-moda`) | 5.3.1 | 로고 TBH DY's Choice | SIL OFL 1.1 |
+| Bodoni Moda (`@fontsource/bodoni-moda`) | 5.3.1 | 로고 Closer Look · Mr. Woo's Closet | SIL OFL 1.1 |
 | IBM Plex Mono (`@fontsource/ibm-plex-mono`) | 5.3.2 | 번호·날짜 캡션 | SIL OFL 1.1 |
 | PhotoSwipe | 5.4.4 | 사진 크게 보기 | MIT |
 

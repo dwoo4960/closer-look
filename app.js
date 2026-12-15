@@ -1,4 +1,4 @@
-// TBH DY's Choice — 매일 만드는 암호화 자료(data.bin)를 열쇠로 풀어 다섯 화면을 그린다.
+// Closer Look, Mr. Woo's Closet — 매일 만드는 암호화 자료(data.bin)를 열쇠로 풀어 다섯 화면을 그린다.
 // 화면 글자는 모두 textContent로만 넣는다(자료에 HTML이 섞여도 실행되지 않게).
 import PhotoSwipe from "./vendor/photoswipe/photoswipe.esm.min.js";
 
@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612151738";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612151923";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
