@@ -175,13 +175,18 @@ button { font: inherit; color: inherit; }
 .seg a { text-decoration: none; padding: 8px 0; font-size: 13px; color: var(--sub); white-space: nowrap; }
 .seg a.on { color: var(--ink); border-bottom: 1px solid var(--ink); margin-bottom: -1px; font-weight: 600; }
 .seg a i { font-family: var(--serif-en); font-size: 15px; font-weight: 400; margin-left: 3px; }
-.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 12px; }
-.filters button { border: 1px solid var(--line); background: transparent; padding: 3px 10px; font-size: 12px; cursor: pointer; color: var(--sub); }
+.filters { display: flex; gap: 5px; flex-wrap: wrap; margin: 14px 0 12px; }
+.filters button { border: 1px solid var(--line); background: transparent; padding: 3px 8px; font-size: 12px; cursor: pointer; color: var(--sub); }
 .filters button.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
 .grid .cell { cursor: pointer; }
 .grid .ph { aspect-ratio: 4 / 5; }
 .count { font-family: var(--mono); font-size: 10px; color: var(--sub); margin: 0 0 10px; }
+/* 옷장 칸: Outer·Top·Pants·Suit·Shoes·Acc 머리글 아래에 모은다 */
+.cat { margin: 0 0 30px; }
+.cat-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--ink); padding-bottom: 6px; margin: 0 0 12px; }
+.cat-head h3 { font-family: var(--serif-en); font-weight: 400; font-size: 24px; line-height: 1; margin: 0; }
+.cat-head span { font-family: var(--mono); font-size: 10px; color: var(--sub); letter-spacing: .08em; }
 
 /* 취향 */
 .quote { margin: 26px 0 8px; padding: 0; }

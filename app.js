@@ -14,11 +14,13 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612170047";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612170306";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
 const SLOT_KO = { outer: "아우터", top: "상의", bottom: "하의", shoes: "신발", acc: "소품" };
+// 옷장 칸(이 순서로 머리글 아래에 모은다). 정장은 재킷·바지를 한 벌로 Suit 칸에 둔다(2026-12-17 본인 요청)
+const CATS = [["outer", "Outer"], ["top", "Top"], ["bottom", "Pants"], ["suit", "Suit"], ["shoes", "Shoes"], ["acc", "Acc"]];
 const $ = (s, r = document) => r.querySelector(s);
 let D = null;        // 풀린 자료
 let KEY = null;      // AES-GCM 열쇠
@@ -213,6 +215,20 @@ async function zoom(list, index = 0) {
   const dataSource = await Promise.all(withImg.map(async (i) => ({ src: await imageUrl(i.img.l || i.img.k), width: i.img.lw || i.img.w, height: i.img.lh || i.img.h, alt: i.name })));
   new PhotoSwipe({ dataSource, index: start, bgOpacity: 0.96, showHideAnimationType: "fade" }).init();
 }
+// 정장 한 벌: 재킷 기록을 바탕으로 세트 사진·정장 이름을 단 카드 하나
+function suitOf(s) {
+  const j = ITEMS[s.jacket];
+  return { id: s.jacket, suit: s, isSuit: true, brand: j.brand, name: s.name, img: s.img, hex: j.hex, color: j.color, fam: j.fam, L: j.L };
+}
+// 코디에 한 벌의 재킷과 바지가 함께 들면 세트 사진 한 장으로 바꾼다(재킷만 다른 바지와 입으면 그대로)
+function withSuits(items) {
+  const ids = new Set(items.map((i) => i.id));
+  return items.flatMap((i) => {
+    if (!i.suit || !ids.has(i.suit.jacket) || !ids.has(i.suit.pants)) return [i];
+    return i.id === i.suit.jacket ? [suitOf(i.suit)] : [];
+  });
+}
+function openItem(i) { if (i.isSuit) showSuit(i.suit.jacket); else showItem(i.id); }
 
 // ── 기록 문장(Claude에 붙여 넣기용) ─────────────────────────────────────
 function wornText(ids, label) {
@@ -329,7 +345,7 @@ function lookActions(look) {
   return reactBar(look, D.day.date, D.day.when === "Today", wxText());
 }
 function bigLook(look) {
-  const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
+  const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
   const hero = items[0], rest = items.slice(1);
   const heroBox = photo(hero, "hero", true);
   heroBox.append(el("span", { class: "tag", text: hero.brand }));
@@ -341,20 +357,20 @@ function bigLook(look) {
     el("div", { class: "pieces" }, rest.map((i, n) => {
       const box = photo(i);
       box.addEventListener("click", () => zoom(items, n + 1));
-      return el("div", {}, box, el("a", { class: "cap", onclick: () => showItem(i.id) }, el("div", { class: "brand", text: i.brand })));
+      return el("div", {}, box, el("a", { class: "cap", onclick: () => openItem(i) }, el("div", { class: "brand", text: i.brand })));
     })),
     el("p", { class: "note", text: look.note }),
     lookActions(look, items));
 }
 function altLook(look) {
-  const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
+  const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
   const wake = look.wake && ITEMS[look.wake.id];
   return el("div", { class: "alt-look" },
     el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title,
       wake ? el("span", { class: "wake", text: ` · 잠든 옷 깨우기(${look.wake.why})` }) : null),
     el("div", { class: "row4" }, items.map((i) => {
       const b = photo(i);
-      b.onclick = () => showItem(i.id);
+      b.onclick = () => openItem(i);
       if (wake && i.id === wake.id) b.append(el("span", { class: "wk", text: "Wake" }));
       return b;
     })),
@@ -404,10 +420,10 @@ function earlierSection() {
   if (!e || !e.looks || !e.looks.length) return null;
   return el("section", {}, sec("Worn Today?", `오늘(${e.label}) 아침 코디`),
     e.looks.map((look) => {
-      const items = look.pieces.map((id) => ITEMS[id]).filter(Boolean);
+      const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
       return el("div", { class: "alt-look" },
         el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title),
-        el("div", { class: "row4" }, items.map((i) => { const b = photo(i); b.onclick = () => showItem(i.id); return b; })),
+        el("div", { class: "row4" }, items.map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
         reactBar(look, e.date, true, e.wx || ""));
     }));
 }
@@ -554,13 +570,19 @@ function cell(i, onclick) {
 function closetView() {
   const root = el("div");
   const draw = () => {
-    const owned = D.items.filter((i) => i.status === "보유" || closetState.only === "unknown");
-    let list = owned.filter((i) => closetState.slot === "all" || i.slot === closetState.slot);
-    if (closetState.only === "often") list = list.filter((i) => i.freq === "자주");
-    if (closetState.only === "fit") list = list.filter((i) => i.fit === "좋음");
-    if (closetState.only === "unknown") list = list.filter((i) => i.status !== "보유");
-    list.sort((a, b) => ["outer", "top", "bottom", "shoes", "acc"].indexOf(a.slot) - ["outer", "top", "bottom", "shoes", "acc"].indexOf(b.slot)
-      || FAM_ORDER.indexOf(a.fam) - FAM_ORDER.indexOf(b.fam) || a.L - b.L);
+    const pass = (i) => (closetState.only === "unknown" ? i.status !== "보유" : i.status === "보유")
+      && (closetState.only !== "often" || i.freq === "자주") && (closetState.only !== "fit" || i.fit === "좋음");
+    // 정장은 재킷·바지 중 하나라도 조건에 맞으면 한 벌 카드 하나로
+    const entries = D.items.flatMap((i) => {
+      if (!i.suit) return pass(i) ? [i] : [];
+      if (i.id !== i.suit.jacket) return [];
+      return [ITEMS[i.suit.jacket], ITEMS[i.suit.pants]].some((x) => x && pass(x)) ? [suitOf(i.suit)] : [];
+    });
+    const order = (a, b) => FAM_ORDER.indexOf(a.fam) - FAM_ORDER.indexOf(b.fam) || a.L - b.L;
+    const shelves = CATS.filter(([k]) => closetState.slot === "all" || closetState.slot === k)
+      .map(([k, t]) => [t, entries.filter((e) => (e.isSuit ? "suit" : e.slot) === k).sort(order)])
+      .filter(([, list]) => list.length);
+    const total = shelves.reduce((n, [, list]) => n + list.length, 0);
     const btn = (key, val, label) => el("button", { class: closetState[key] === val ? "on" : "", text: label,
       onclick: () => { closetState[key] = closetState[key] === val && key === "only" ? "" : val; draw(); } });
     const left = cardQueue().length;
@@ -569,10 +591,13 @@ function closetView() {
       left ? el("a", { class: "banner", href: "#closet/cards" },
         el("span", {}, el("b", { text: "빈칸 채우기" }), el("small", { text: "핏·손이 가는 정도·무늬 색 · 한 벌에 두세 번 탭" })),
         el("i", { text: `${left} →` })) : null,
-      el("div", { class: "filters" }, btn("slot", "all", "전체"), SLOTS.map(([k, t]) => btn("slot", k, t)), btn("slot", "acc", "소품")),
+      el("div", { class: "filters" }, btn("slot", "all", "All"), CATS.map(([k, t]) => btn("slot", k, t))),
       el("div", { class: "filters", style: "margin-top:-6px" }, btn("only", "often", "자주 입음"), btn("only", "fit", "핏 좋음"), btn("only", "unknown", "보유 확인 필요")),
-      el("p", { class: "count", text: `${list.length} pieces · 색 순서` }),
-      el("div", { class: "grid" }, list.map((i) => cell(i))),
+      el("p", { class: "count", text: `${total} pieces · 칸마다 색 순서` }),
+      shelves.length ? el("div", { class: "cats" }, shelves.map(([t, list]) => el("section", { class: "cat" },
+        el("div", { class: "cat-head" }, el("h3", { text: t }), el("span", { text: String(list.length) })),
+        el("div", { class: "grid" }, list.map((e) => (e.isSuit ? cell(e, () => showSuit(e.suit.jacket)) : cell(e)))))))
+        : empty("Nothing here.", "조건에 맞는 옷이 없어요."),
       colophon()].filter(Boolean));
   };
   draw();
@@ -693,7 +718,7 @@ function looksView() {
       const items = l.ids.map((id) => ITEMS[id]).filter(Boolean);
       return el("div", { class: "saved" },
         el("h3", {}, el("span", { class: "no", style: "margin-right:8px", text: l.at.slice(5) }), l.name),
-        el("div", { class: "row4" }, items.map((i) => { const b = photo(i); b.onclick = () => showItem(i.id); return b; })),
+        el("div", { class: "row4" }, withSuits(items).map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
         chips(items),
         el("div", { class: "actions" },
           el("button", { class: "btn", text: "입었음 · 문장 복사", onclick: () => copy(wornText(l.ids, l.name), "복사했어요.") }),
@@ -747,14 +772,45 @@ function openSheet(title, body) {
   document.body.style.overflow = "hidden";
 }
 function closeSheet() { $("#sheet").hidden = true; document.body.style.overflow = ""; }
+function looksWith(ids) {
+  const has = (list) => ids.some((id) => list.includes(id));
+  return [
+    ...D.looks.filter((l) => has(l.pieces)).map((l) => `${D.day.when === "Today" ? "오늘" : "내일"} Look 0${l.n} · ${l.title}`),
+    ...D.plan.filter((l) => has(l.items)).map((l) => `스타일리스트 예시 · ${l.name}`),
+    ...savedLooks().filter((l) => has(l.ids)).map((l) => `내 코디 · ${l.name}`),
+  ];
+}
+function seasonText(i) {
+  return i.season ? `${i.season}${i.season !== "사계절" && i.season_why && i.season_why.length ? " · " + i.season_why.join(", ") : ""}` : "";
+}
+function showSuit(id) {
+  const j = ITEMS[id];
+  if (!j || !j.suit) return showItem(id);
+  const s = j.suit, p = ITEMS[s.pants], v = suitOf(s), ids = [j.id, p.id];
+  const inLooks = looksWith(ids);
+  const box = photo(v, "", true);
+  box.onclick = () => zoom([v, j, p]);
+  const row = (k, val) => (val ? [el("dt", { text: k }), el("dd", {}, val)] : null);
+  const piece = (i, label) => [sub(`${label} · ${i.id}`),
+    el("dl", { class: "spec" }, row("사이즈", i.size), row("핏", i.fit), row("손이 감", i.freq),
+      row("상태", i.status === "보유" ? "보유" : "보유 여부 확인 필요"), row("실측 cm", i.meas), row("착용감", i.memo), row("메모", i.note))];
+  openSheet(`${j.id} · ${p.id} · 수트`, el("div", { class: "detail" },
+    box,
+    el("div", { class: "brand", style: "margin-top:14px", text: j.brand }),
+    el("h3", { text: s.name }),
+    el("dl", { class: "spec" },
+      row("색", el("span", {}, el("span", { class: "dot", style: `background:${j.hex}` }), j.color)),
+      row("계절", seasonText(j)), row("소재", j.mat)),
+    piece(j, "재킷"), piece(p, "바지"),
+    inLooks.length ? [sub("이 정장이 들어간 코디"), el("ul", { class: "shelf" }, inLooks.map((t) => el("li", {}, el("span", { class: "n", text: t }))))] : null,
+    el("div", { class: "actions" },
+      el("button", { class: "btn fill", text: "입었음 · 문장 복사", onclick: () => copy(wornText(ids), "복사했어요. Claude에게 붙여 넣으세요.") }),
+      el("button", { class: "btn", text: "코디 칸에 넣기", onclick: () => { setDraft("outer", j.id); setDraft("bottom", p.id); closeSheet(); location.hash = "#closet/looks"; } }))));
+}
 function showItem(id) {
   const i = ITEMS[id];
   if (!i) return;
-  const inLooks = [
-    ...D.looks.filter((l) => l.pieces.includes(id)).map((l) => `${D.day.when === "Today" ? "오늘" : "내일"} Look 0${l.n} · ${l.title}`),
-    ...D.plan.filter((l) => l.items.includes(id)).map((l) => `스타일리스트 예시 · ${l.name}`),
-    ...savedLooks().filter((l) => l.ids.includes(id)).map((l) => `내 코디 · ${l.name}`),
-  ];
+  const inLooks = looksWith([id]);
   const box = photo(i, "", true);
   box.onclick = () => zoom([i]);
   const row = (k, v) => (v ? [el("dt", { text: k }), el("dd", {}, v)] : null);
@@ -764,13 +820,14 @@ function showItem(id) {
     el("h3", { text: i.name }),
     el("dl", { class: "spec" },
       row("색", el("span", {}, el("span", { class: "dot", style: `background:${i.hex}` }), i.color)),
-      row("계절", i.season ? `${i.season}${i.season !== "사계절" && i.season_why && i.season_why.length ? " · " + i.season_why.join(", ") : ""}` : ""),
+      row("계절", seasonText(i)),
       row("사이즈", i.size), row("핏", i.fit), row("손이 감", i.freq), row("상태", i.status === "보유" ? "보유" : "보유 여부 확인 필요"),
       row("소재", i.mat), row("실측 cm", i.meas), row("착용감", i.memo), row("메모", i.note)),
     inLooks.length ? [sub("이 옷이 들어간 코디"), el("ul", { class: "shelf" }, inLooks.map((t) => el("li", {}, el("span", { class: "n", text: t }))))] : null,
     el("div", { class: "actions" },
       el("button", { class: "btn fill", text: "입었음 · 문장 복사", onclick: () => copy(wornText([id]), "복사했어요. Claude에게 붙여 넣으세요.") }),
-      i.slot !== "acc" ? el("button", { class: "btn", text: "코디 칸에 넣기", onclick: () => { setDraft(i.slot, id); closeSheet(); location.hash = "#closet/looks"; } }) : null)));
+      i.slot !== "acc" ? el("button", { class: "btn", text: "코디 칸에 넣기", onclick: () => { setDraft(i.slot, id); closeSheet(); location.hash = "#closet/looks"; } }) : null,
+      i.suit ? el("button", { class: "btn ghost", text: "정장 한 벌로 보기", onclick: () => showSuit(i.suit.jacket) }) : null)));
 }
 
 // ── 길 찾기 ─────────────────────────────────────────────────────────────
