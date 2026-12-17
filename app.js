@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612171346";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612171518";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -318,7 +318,7 @@ function reactBar(look, day, canWear, wx) {
       const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
       for (const k of Object.keys(all)) if (k.slice(0, 10) < old) delete all[k];
       keep(REACT_STORE, all);
-      enqueue({ t: "look", day, n: look.n, title: look.title, pieces: look.pieces, worn: !!cur.worn, verdict: cur.verdict || null, tags: cur.tags || [], wx });
+      enqueue({ t: "look", day, n: look.n, title: lookName(look), pieces: look.pieces, worn: !!cur.worn, verdict: cur.verdict || null, tags: cur.tags || [], wx });
       if (patch.worn) toast("입었음으로 남겼어요.");
       draw();
     };
@@ -332,8 +332,8 @@ function reactBar(look, day, canWear, wx) {
         tog("좋아", s.verdict === "good", verdict("good")),
         tog("별로", s.verdict === "bad", verdict("bad")),
         el("button", { class: "rb rb-more-b", text: "⋯", "aria-label": "더 보기", onclick: () => openSheet("이 코디로", el("div", { class: "menu" },
-          el("button", { text: "내 코디로 담기", onclick: () => { saveLook(look.title, look.pieces); closeSheet(); toast("옷장 › My Looks에 담았어요."); } }),
-          el("button", { text: "Claude에게 자세히 묻기 · 문장 복사", onclick: () => { closeSheet(); copy(wornText(look.pieces, look.title) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요."); } }))) })),
+          el("button", { text: "내 코디로 담기", onclick: () => { saveLook(lookName(look), look.pieces); closeSheet(); toast("옷장 › My Looks에 담았어요."); } }),
+          el("button", { text: "Claude에게 자세히 묻기 · 문장 복사", onclick: () => { closeSheet(); copy(wornText(look.pieces, lookName(look)) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요."); } }))) })),
       s.verdict ? el("div", { class: "rb-tags" }, el("span", { class: "rb-q", text: s.verdict === "good" ? "좋았던 점" : "아쉬운 점" }),
         tags.map((t) => tog(t, (s.tags || []).includes(t), flip(t), "rtag"))) : null].filter(Boolean));
   };
@@ -351,10 +351,10 @@ function lookActions(look) {
 const BOARD_H = 125;
 const lengthOf = (i, fallback) => +(/총장\s*([\d.]+)/.exec(i.meas || "") || [0, fallback])[1];
 function layout(items, extras) {
-  const tops = items.filter((i) => i.slot === "top" || i.cat === "수트"), outer = items.find((i) => i.slot === "outer" && i.cat !== "수트");
+  const wear = items.filter((i) => i.slot === "outer" || i.slot === "top");  // 겉에서 안쪽 순서: 코트, 재킷, 니트
   const bottom = items.find((i) => i.slot === "bottom"), shoes = items.find((i) => i.slot === "shoes");
   const tie = extras.find((i) => /넥타이/.test(i.name)), belt = extras.find((i) => i !== tie);
-  const wear = [outer, ...tops].filter(Boolean), out = [];
+  const out = [];
   const tall = (i, fb) => Math.max(38, Math.min(66, lengthOf(i, fb) * 0.62));
   // p: 옷, cx/left/right: 가로 자리, y: 위, h·w: 최대 크기, z: 앞뒤, side·line: 이름표 쪽과 점선 높이
   const put = (p, o) => { if (p && p.cut) out.push({ p, ...o }); };
@@ -363,7 +363,7 @@ function layout(items, extras) {
     put(wear[1], { cx: 46, y: 12, h: tall(wear[1], 70), w: 29, z: 4, side: "r", line: 19 });
     put(wear[2], { right: 79, y: 20, h: 42, w: 31, z: 3, side: "r", line: 35 });
   } else if (wear.length >= 3) {
-    put(wear[0], { left: 20, y: 8, h: tall(wear[0], 95), w: 35, z: 5, side: "l", line: 36 });
+    put(wear[0], { left: 23, y: 8, h: tall(wear[0], 95), w: 32, z: 5, side: "l", line: 36 });
     put(wear[1], { cx: 51, y: 12, h: tall(wear[1], 70), w: 34, z: 4, side: "r", line: 19 });
     put(wear[2], { right: 77.5, y: 21, h: tall(wear[2], 68) * 0.94, w: 31, z: 3, side: "r", line: 35 });
   } else if (wear.length === 2) {
@@ -408,22 +408,35 @@ function board(look) {
     spots.map((o) => el("a", { class: "tagline " + o.side, style: `bottom:${ph(BOARD_H - o.line)}`, onclick: () => showItem(o.p.id) },
       el("b", { text: o.p.brand }), el("span", { text: o.p.short }), o.p.id === wake ? el("em", { text: "Wake" }) : null)));
 }
-function bigLook(look) {
-  return el("section", {},
-    sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"),
-    el("h3", { class: "look-title", text: look.title }),
-    board(look),
-    el("p", { class: "note", text: look.note }),
-    lookActions(look, withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean))));
-}
-function altLook(look) {
+// 무드 이름을 크게, 색 조합은 작게(docs/plan.md Q47)
+const lookName = (look) => (look.mood ? `${look.mood} · ${look.title}` : look.title);
+function lookHead(look) {
   const wake = look.wake && ITEMS[look.wake.id];
-  return el("div", { class: "alt-look" },
-    el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title,
-      wake ? el("span", { class: "wake", text: ` · 잠든 옷 깨우기(${look.wake.why})` }) : null),
-    board(look),
-    el("p", { text: look.note }),
-    lookActions(look, withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean))));
+  return el("div", { class: "mood" },
+    el("h3", {}, look.mood || look.title, look.mood ? el("small", { text: look.title }) : null),
+    look.line ? el("p", { text: look.line }) : null,
+    wake ? el("p", { class: "wake", text: `잠든 옷 깨우기: ${wake.brand} ${wake.short} (${look.wake.why})` }) : null);
+}
+// 왜 이렇게 골랐는지: 참고 룩에서 뽑은 방식 이름과 색·실루엣 한 줄씩(docs/plan.md Q47)
+function lookHow(look) {
+  if (!look.how || !look.how.length) return null;
+  return el("div", { class: "how" }, look.method ? el("p", { class: "way", text: look.method }) : null,
+    el("dl", {}, look.how.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])));
+}
+function lookCard(look) {
+  return el("div", { class: "look" }, lookHead(look), board(look), lookHow(look), look.note ? el("p", { class: "note", text: look.note }) : null, lookActions(look));
+}
+// 나머지 무드: 이름을 누르면 그 무드의 코디 한 벌이 열린다
+function moreMoods() {
+  if (!D.more || !D.more.length) return null;
+  const row = el("div", { class: "moods" }), box = el("div", {});
+  const draw = (open) => {
+    row.replaceChildren(...D.more.map((l) => el("button", { class: l === open ? "on" : "", text: l.mood, "aria-pressed": l === open ? "true" : "false",
+      onclick: () => draw(l === open ? null : l) })));
+    box.replaceChildren(...(open ? [lookCard(open)] : []));
+  };
+  draw(null);
+  return el("section", {}, sec("More Moods", "다른 무드로 입고 싶다면"), row, box);
 }
 function newRow(p) {
   const box = el("div", { class: "ph contain" });
@@ -446,8 +459,8 @@ function today() {
   const fresh = D.newin.fresh.filter((p) => !p.excluded);
   return [
     cover(),
-    D.looks[0] ? bigLook(D.looks[0]) : null,
-    D.looks.length > 1 ? el("section", {}, sec("Also", "다른 코디"), D.looks.slice(1).map(altLook)) : null,
+    D.looks[0] ? el("section", {}, sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), D.looks.map(lookCard)) : null,
+    moreMoods(),
     earlierSection(),
     fresh.length ? el("section", {}, sec("New In", "매장 신상품", String(fresh.length)),
       el("div", { class: "newstrip" }, fresh.slice(0, 3).map((p) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" },
@@ -465,7 +478,7 @@ function earlierSection() {
     e.looks.map((look) => {
       const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
       return el("div", { class: "alt-look" },
-        el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title),
+        el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), lookName(look)),
         el("div", { class: "row4 n" + items.length }, items.map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
         reactBar(look, e.date, true, e.wx || ""));
     }));
@@ -857,7 +870,7 @@ function closeSheet() { $("#sheet").hidden = true; document.body.style.overflow 
 function looksWith(ids) {
   const has = (list) => ids.some((id) => list.includes(id));
   return [
-    ...D.looks.filter((l) => has(l.pieces)).map((l) => `${D.day.when === "Today" ? "오늘" : "내일"} Look 0${l.n} · ${l.title}`),
+    ...D.looks.filter((l) => has(l.pieces)).map((l) => `${D.day.when === "Today" ? "오늘" : "내일"} ${lookName(l)}`),
     ...D.plan.filter((l) => has(l.items)).map((l) => `스타일리스트 예시 · ${l.name}`),
     ...savedLooks().filter((l) => has(l.ids)).map((l) => `내 코디 · ${l.name}`),
   ];
