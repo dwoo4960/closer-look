@@ -189,32 +189,60 @@ button { font: inherit; color: inherit; }
 .cat-head span { font-family: var(--mono); font-size: 10px; color: var(--sub); letter-spacing: .08em; }
 
 /* 취향 */
-.quote { margin: 26px 0 8px; padding: 0; }
-.quote p { font-family: var(--serif-ko); font-size: 24px; line-height: 1.5; letter-spacing: -.02em; margin: 0; }
-.quote p::before { content: "“"; font-family: var(--serif-en); font-size: 60px; line-height: 0; vertical-align: -.42em; margin-right: 2px; }
-.quote cite { display: block; font-style: normal; font-family: var(--mono); font-size: 10px; color: var(--sub); margin-top: 10px; letter-spacing: .06em; }
-.palette { display: flex; height: 54px; margin: 6px 0 8px; }
+.diag h1 { font-family: var(--serif-ko); font-weight: 500; font-size: 29px; line-height: 1.36; letter-spacing: -.03em; margin: 20px 0 14px; }
+.diag .note + .note { margin-top: 12px; }
+.cap2 { font-size: 11px; line-height: 1.6; color: var(--sub); margin: 0 0 8px; }
+.cap2.after { margin: 9px 0 0; }
+.pal { margin-top: 24px; }
+.pal p { display: flex; justify-content: space-between; font-size: 12px; margin: 0 0 5px; }
+.pal p span { color: var(--sub); }
+.palette { display: flex; height: 34px; margin: 0 0 14px; }
 .palette span { min-width: 3px; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--sub); }
-.legend em { font-style: normal; display: inline-flex; align-items: center; gap: 5px; }
-.legend em::before { content: ""; width: 9px; height: 9px; background: var(--c); border: 1px solid rgba(0,0,0,.12); }
-.bars { margin: 0; padding: 0; list-style: none; }
-.bars li { display: grid; grid-template-columns: 92px 1fr 26px; gap: 10px; align-items: center; padding: 5px 0; font-size: 12.5px; }
-.bars li .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bars .bar { height: 5px; background: var(--ink); }
-.bars .bar.liked { background: linear-gradient(90deg, var(--ink) var(--p), var(--line) var(--p)); }
-.bars .v { font-family: var(--mono); font-size: 11px; text-align: right; color: var(--sub); }
-.years { display: flex; align-items: flex-end; gap: 4px; height: 110px; margin-top: 8px; }
-.years div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-.years span { width: 100%; background: var(--ink); }
-.years small { font-family: var(--mono); font-size: 9px; color: var(--sub); margin-top: 4px; }
-.years b { font-family: var(--mono); font-weight: 400; font-size: 9px; color: var(--sub); }
-.strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; }
-.strip .cell { flex: 0 0 96px; cursor: pointer; }
-.strip .ph { aspect-ratio: 4 / 5; }
-.tones { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
-.tones span { font-size: 12px; padding: 3px 9px 3px 7px; border: 1px solid var(--line); display: inline-flex; gap: 6px; align-items: center; }
-.tones span::before { content: ""; width: 10px; height: 10px; background: var(--c); }
+.stage { padding: 20px 0 26px; border-bottom: 1px solid var(--line); }
+.stage:last-of-type { border-bottom: 0; }
+.stage-h { display: flex; align-items: baseline; gap: 12px; }
+.stage-h .yr { font-family: var(--serif-en); font-size: 27px; line-height: 1; white-space: nowrap; }
+.stage-h h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 16px; margin: 0; }
+/* 옷 한 벌이 한 칸. 많아지면 칸이 좁아져 한 줄을 지킨다 */
+.sliv { display: flex; align-items: flex-end; gap: 1px; height: 46px; margin: 10px 0 7px; }
+.sliv i { flex: 0 1 4px; height: 27px; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .28); }
+.sliv .often { height: 46px; }
+.sliv .gone { height: 9px; }
+.cnt { font-size: 11.5px; color: var(--sub); margin: 0 0 8px; }
+.rd { font-family: var(--serif-ko); font-size: 14px; line-height: 1.8; margin: 0; }
+.cmp { padding: 13px 0 12px; border-bottom: 1px solid var(--line); }
+.cmp h4 { font-family: var(--serif-ko); font-weight: 500; font-size: 15px; margin: 0 0 7px; }
+.cr { display: flex; align-items: center; font-size: 12px; height: 21px; }
+.cr span { width: 78px; color: var(--sub); }
+.cr b { height: 9px; background: var(--ink); }
+.cr em { font-style: normal; margin-left: 8px; }
+.cr.b b { background: #a39d92; }
+.cr.c b { background: transparent; border: 1px solid #a39d92; }
+.two { margin-top: 20px; }
+.two h4 { font-size: 12px; font-weight: 400; margin: 0; color: var(--sub); }
+.two .pieces { margin: 10px 0 18px; }
+.why-list { list-style: none; margin: 0; padding: 0; }
+.why-list li { display: grid; grid-template-columns: 40px 1fr; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.why-list .n { font-family: var(--serif-en); font-size: 27px; line-height: 1; }
+.why-list b { display: block; font-family: var(--serif-ko); font-weight: 500; font-size: 14.5px; }
+.why-list small { font-size: 12px; color: var(--sub); }
+.nb { display: grid; grid-template-columns: 104px 1fr; gap: 16px; margin-top: 4px; align-items: start; }
+.nb .ph { aspect-ratio: 4 / 5; cursor: pointer; }
+.nb h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 17px; line-height: 1.4; margin: 2px 0 4px; }
+.four { margin: 14px 0 0; border-top: 1px solid var(--line); }
+.four div { display: grid; grid-template-columns: 74px 1fr; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.four dt { font-size: 12px; color: var(--sub); padding-top: 2px; }
+.four dd { margin: 0; font-family: var(--serif-ko); font-size: 14px; line-height: 1.75; }
+.nb-more { border-bottom: 1px solid var(--line); }
+.nb-more summary { display: grid; grid-template-columns: 1fr auto 14px; gap: 10px; align-items: center; padding: 11px 0; cursor: pointer; list-style: none; }
+.nb-more summary::-webkit-details-marker { display: none; }
+.nb-more summary::after { content: "+"; font-family: var(--serif-en); font-size: 20px; line-height: 1; text-align: right; }
+.nb-more[open] summary::after { content: "–"; }
+.nb-more .nm { font-family: var(--serif-ko); font-size: 14px; line-height: 1.5; }
+.nb-more summary span { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.nb-more .nb { display: block; margin: 2px 0 18px; }
+.nb-more .nb .ph { width: 104px; }
+.nb-more .four div:last-child { border-bottom: 0; padding-bottom: 0; }
 
 /* 빈자리 지도 */
 .map { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
