@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612171149";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612171346";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -243,7 +243,7 @@ function cover() {
   const p = w.periods || {};
   const feels = ["아침", "낮", "저녁"].filter((k) => p[k]).map((k) => `${k} ${Math.round(p[k].feels)}°`).join(" ");
   const rain = w.kinds && w.kinds.length ? `${w.kinds.join("·")} ${w.pop}%` : w.pop >= 30 ? `비 ${w.pop}%` : "";
-  const line = [`${w.sky} ${Math.round(w.low)}–${Math.round(w.high)}°`, feels && `체감 ${feels}`, rain, w.rule].filter(Boolean).join(" · ");
+  const line = [`${w.sky} ${Math.round(w.low)}~${Math.round(w.high)}°`, feels && `체감 ${feels}`, rain, w.rule].filter(Boolean).join(" · ");
   return el("section", { class: "cover" },
     el("div", { class: "dateline" }, el("span", { class: "date", text: D.day.label }), el("span", { class: "day", text: D.day.dow }),
       el("span", { class: "when", text: D.day.ko })),
@@ -340,42 +340,90 @@ function reactBar(look, day, canWear, wx) {
   draw();
   return root;
 }
-const wxText = () => `${D.weather.sky} ${Math.round(D.weather.low)}–${Math.round(D.weather.high)}°`;
+const wxText = () => `${D.weather.sky} ${Math.round(D.weather.low)}~${Math.round(D.weather.high)}°`;
 function lookActions(look) {
   return reactBar(look, D.day.date, D.day.when === "Today", wxText());
 }
+// 코디 한 판: 옷 다섯 벌을 흰 판 하나에 함께 펼친다(2026-12-17 본인 선택, docs/plan.md Q43).
+// 자리마다 [가운데 x, 위 y, 최대 너비, 최대 높이](%). 사진의 여백은 잘라 내고 옷만 자리에 맞춘다.
+// 코디 판: 오린 옷을 겹쳐 놓고 점선으로 브랜드·이름을 잇는다(docs/plan.md Q43, 본인이 보낸 참고 양식).
+// 좌표는 모두 판 너비의 %다. 판은 4:5라 높이가 125. 옷 크기는 대장의 총장에 맞춰 코트가 니트보다 실제만큼 길다.
+const BOARD_H = 125;
+const lengthOf = (i, fallback) => +(/총장\s*([\d.]+)/.exec(i.meas || "") || [0, fallback])[1];
+function layout(items, extras) {
+  const tops = items.filter((i) => i.slot === "top" || i.cat === "수트"), outer = items.find((i) => i.slot === "outer" && i.cat !== "수트");
+  const bottom = items.find((i) => i.slot === "bottom"), shoes = items.find((i) => i.slot === "shoes");
+  const tie = extras.find((i) => /넥타이/.test(i.name)), belt = extras.find((i) => i !== tie);
+  const wear = [outer, ...tops].filter(Boolean), out = [];
+  const tall = (i, fb) => Math.max(38, Math.min(66, lengthOf(i, fb) * 0.62));
+  // p: 옷, cx/left/right: 가로 자리, y: 위, h·w: 최대 크기, z: 앞뒤, side·line: 이름표 쪽과 점선 높이
+  const put = (p, o) => { if (p && p.cut) out.push({ p, ...o }); };
+  if (wear.length >= 3 && tie) {  // 코트·정장·셔츠: 셔츠 앞여밈과 넥타이가 재킷에 가리지 않게 벌린다
+    put(wear[0], { left: 21, y: 8, h: tall(wear[0], 95), w: 30, z: 5, side: "l", line: 36 });
+    put(wear[1], { cx: 46, y: 12, h: tall(wear[1], 70), w: 29, z: 4, side: "r", line: 19 });
+    put(wear[2], { right: 79, y: 20, h: 42, w: 31, z: 3, side: "r", line: 35 });
+  } else if (wear.length >= 3) {
+    put(wear[0], { left: 20, y: 8, h: tall(wear[0], 95), w: 35, z: 5, side: "l", line: 36 });
+    put(wear[1], { cx: 51, y: 12, h: tall(wear[1], 70), w: 34, z: 4, side: "r", line: 19 });
+    put(wear[2], { right: 77.5, y: 21, h: tall(wear[2], 68) * 0.94, w: 31, z: 3, side: "r", line: 35 });
+  } else if (wear.length === 2) {
+    put(wear[0], { left: 21.5, y: 8, h: tall(wear[0], 95), w: 36, z: 5, side: "l", line: 36 });
+    put(wear[1], { right: 77.5, y: 13, h: tall(wear[1], 68), w: 38, z: 4, side: "r", line: 30 });
+  } else put(wear[0], { left: 23, y: 10, h: 50, w: 43, z: 5, side: "l", line: 36 });
+  put(tie, { cx: 66, y: 26, h: 27, w: 8, z: 4, side: "r", line: 49 });
+  const alone = wear.length === 1;
+  put(bottom, { cx: 61, y: alone ? 44 : 56, h: alone ? 66 : 58, w: 30, z: 6, side: "r", line: 84 });
+  put(belt, { cx: 61, y: alone ? 39 : 51.5, h: 12, w: 17, z: 7, side: "r", line: tie ? 64 : 55 });
+  put(shoes, { cx: 40, y: 94, h: 20, w: 27, z: 8, side: "l", line: 110, floor: 116 });
+  for (const o of out) {
+    const ratio = o.p.cut.w / o.p.cut.h;
+    o.w = Math.min(o.w, o.h * ratio); o.h = o.w / ratio;
+    o.x = o.left ?? (o.right != null ? o.right - o.w : o.cx - o.w / 2);
+    if (o.floor) o.y = o.floor - o.h;
+    if (o.line > o.y + o.h - 3) o.line = o.y + o.h * 0.6;  // 반바지처럼 짧은 옷은 점선도 올린다
+  }
+  const tied = out.find((o) => o.p === tie), shirt = out.find((o) => o.p.cat === "셔츠");
+  if (tied && shirt) { tied.x = shirt.x + shirt.w / 2 - tied.w / 2; tied.y = shirt.y + shirt.h * 0.12; }  // 셔츠 가운데에
+  return out;
+}
+function board(look) {
+  const find = (ids) => (ids || []).map((id) => ITEMS[id]).filter(Boolean);
+  const items = find(look.pieces), extras = find(look.extras), wake = look.wake && look.wake.id;
+  if (items.some((i) => !i.cut)) {
+    const list = withSuits(items);
+    return el("div", { class: "pieces" }, list.map((i, n) => { const b = photo(i); b.onclick = () => zoom(list, n); return b; }));
+  }
+  const spots = layout(items, extras), pc = (v) => `${v}%`, ph = (v) => `${(v / BOARD_H) * 100}%`;
+  return el("div", { class: "board" },
+    spots.map((o) => {
+      const to = o.x + o.w * (o.floor ? 0.25 : 0.5);  // 점선은 옷 뒤로 숨는다. 흰 신발은 비쳐서 앞코까지만
+      return el("i", { class: "lead", style: `top:${ph(o.line)};` + (o.side === "l" ? `left:10px;right:${pc(100 - to)}` : `left:${pc(to)};right:10px`) });
+    }),
+    spots.map((o) => {
+      const img = el("img", { class: "cut", alt: `${o.p.brand} ${o.p.short}`, "data-k": o.p.cut.k, onclick: () => showItem(o.p.id),
+        style: `left:${pc(o.x)};top:${ph(o.y)};width:${pc(o.w)};z-index:${o.z}` });
+      seen.observe(img);
+      return img;
+    }),
+    spots.map((o) => el("a", { class: "tagline " + o.side, style: `bottom:${ph(BOARD_H - o.line)}`, onclick: () => showItem(o.p.id) },
+      el("b", { text: o.p.brand }), el("span", { text: o.p.short }), o.p.id === wake ? el("em", { text: "Wake" }) : null)));
+}
 function bigLook(look) {
-  const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
-  const hero = items[0], rest = items.slice(1);
-  const heroBox = photo(hero, "hero", true);
-  heroBox.append(el("span", { class: "tag", text: hero.brand }));
-  heroBox.addEventListener("click", () => zoom(items, 0));
   return el("section", {},
     sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"),
     el("h3", { class: "look-title", text: look.title }),
-    heroBox,
-    el("div", { class: "pieces" }, rest.map((i, n) => {
-      const box = photo(i);
-      box.addEventListener("click", () => zoom(items, n + 1));
-      return el("div", {}, box, el("a", { class: "cap", onclick: () => openItem(i) }, el("div", { class: "brand", text: i.brand })));
-    })),
+    board(look),
     el("p", { class: "note", text: look.note }),
-    lookActions(look, items));
+    lookActions(look, withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean))));
 }
 function altLook(look) {
-  const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
   const wake = look.wake && ITEMS[look.wake.id];
   return el("div", { class: "alt-look" },
     el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title,
       wake ? el("span", { class: "wake", text: ` · 잠든 옷 깨우기(${look.wake.why})` }) : null),
-    el("div", { class: "row4" }, items.map((i) => {
-      const b = photo(i);
-      b.onclick = () => openItem(i);
-      if (wake && i.id === wake.id) b.append(el("span", { class: "wk", text: "Wake" }));
-      return b;
-    })),
+    board(look),
     el("p", { text: look.note }),
-    lookActions(look, items));
+    lookActions(look, withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean))));
 }
 function newRow(p) {
   const box = el("div", { class: "ph contain" });
@@ -393,11 +441,6 @@ function newRow(p) {
     el("div", {}, el("div", { class: "meta", text: `${p.shop} · ${p.brand}` }), el("div", { class: "title", text: p.name }),
       el("div", { class: "price", text: won(p.price) }), marks.length ? el("div", { class: "marks" }, marks) : null,
       p.reasons && p.reasons.length ? el("div", { class: "why", text: p.reasons.join(" · ") }) : null));
-}
-function readList(rows, plain) {
-  return el("ol", { class: "reads" + (plain ? " plain" : "") }, rows.map((r) => el("li", {},
-    el("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.title,
-      el("span", { class: "src", text: [r.source, md(r.date).replace("-", "."), ...(r.tags || []).slice(0, 3)].join(" · ") })))));
 }
 function today() {
   const fresh = D.newin.fresh.filter((p) => !p.excluded);
@@ -423,7 +466,7 @@ function earlierSection() {
       const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
       return el("div", { class: "alt-look" },
         el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), look.title),
-        el("div", { class: "row4" }, items.map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
+        el("div", { class: "row4 n" + items.length }, items.map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
         reactBar(look, e.date, true, e.wx || ""));
     }));
 }
@@ -460,16 +503,23 @@ function newView() {
 
 // ── 트렌드 ──────────────────────────────────────────────────────────────
 function readsView() {
-  const t = D.trends;
-  const by = {};
-  for (const r of t.rest) (by[r.source] ||= []).push(r);
+  const [week, ...past] = D.trends;
+  if (!week) return [sec("Trend", "이번 주 트렌드"), empty("Quiet week.", "아직 정리한 소식이 없어요."), colophon()];
+  const day = (s) => s.split("-").map(Number).join(".");
+  const news = (n) => el("article", { class: "news" },
+    el("div", { class: "news-k" }, el("span", { text: n.kind }), el("b", { text: n.take })),
+    el("h3", { text: n.title }),
+    el("p", { class: "note", text: n.change }),
+    el("div", { class: "news-mine" }, el("h4", { text: "내 옷장에서는" }), el("p", { text: n.mine }), n.picks.length ? tastePics(n.picks) : null),
+    el("ul", { class: "news-src" }, n.sources.map((s) => el("li", {}, el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" },
+      el("span", { text: s.title }), el("small", { text: `${s.name} · ${day(s.date)}` }))))));
   return [
-    sec("Reading", "매체 6곳 · 최근 2주"),
-    el("p", { class: "lede", text: "관심 브랜드나 취향 단어(코트·니트·울·데님 등)가 제목에 걸린 기사를 먼저 모았어요. 요약이 아닌 원문 링크입니다." }),
-    sub(`내 취향이 걸린 기사 · ${t.picks.length}`),
-    t.picks.length ? readList(t.picks) : empty("Quiet week.", "걸린 기사가 없어요."),
-    Object.entries(by).map(([src, rows]) => [sub(`${src} · ${rows.length}`), readList(rows, true)]),
-    el("p", { class: "small", style: "margin-top:16px", text: `마지막 수집 ${t.checked || "-"} · 트렌드 해석은 Claude에게 /trend로 물어보세요.` }),
+    el("section", {}, sec("Trend", `이번 주 트렌드 · ${day(week.asof)}`),
+      week.note ? el("p", { class: "lede", text: week.note }) : null,
+      week.items.length ? week.items.map(news) : empty("Quiet week.", "이번 주에는 남길 만한 소식이 없었어요.")),
+    past.length ? el("section", {}, sec("Before", "지난 소식"), past.map((w) => el("details", { class: "nb-more" },
+      el("summary", {}, el("div", { class: "nm", text: w.items.map((n) => n.title).join(" · ") || "남길 소식이 없던 주" }), el("span", { text: day(w.asof) })),
+      w.items.map(news)))) : null,
     colophon(),
   ];
 }
@@ -498,7 +548,6 @@ function tasteView() {
     el("section", { class: "diag style" }, sec("Style", "내가 추구하는 스타일"),
       el("h1", {}, lines(s.title)),
       el("p", { class: "note", text: s.text }),
-      el("p", { class: "said" }, `“${s.quote}”`, el("span", { text: "내가 한 말" })),
       el("p", { class: "cap2 after", text: s.proof }),
       s.parts.map((p) => el("article", { class: "stage" },
         el("div", { class: "lab", text: p.label }), el("h3", { text: p.title }),
@@ -524,7 +573,7 @@ function tasteView() {
           el("span", { text: name }), el("b", { style: `width:${r.v[k] * 0.62}%` }), el("em", { text: `${r.v[k]}%` }))))),
       el("p", { class: "cap2 after", text: `자주 입음 ${h.n[0]}벌, 거의 안 입음 ${h.n[1]}벌, 떠나보냄 ${h.n[2]}벌` }),
       el("div", { class: "two" }, el("h4", { text: "자주 입는 옷" }), tastePics(h.often), el("h4", { text: "거의 안 입는 옷" }), tastePics(h.rare)),
-      sub("손이 안 가는 이유, 내가 한 말"),
+      sub("손이 안 가는 이유"),
       el("ul", { class: "why-list" }, h.why.map((w) => el("li", {}, el("span", { class: "n", text: w.n }),
         el("div", {}, el("b", { text: w.label }), el("small", { text: `“${w.quote}”` }))))),
       el("p", { class: "cap2 after", text: "이유가 둘인 옷은 두 번 셌어요." + (h.hold ? ` 수선 전이거나 아직 안 입어 본 ${h.hold}벌은 판단을 미뤘어요.` : "") })),
@@ -640,6 +689,7 @@ function closetView() {
       && (closetState.only !== "often" || i.freq === "자주") && (closetState.only !== "fit" || i.fit === "좋음");
     // 정장은 재킷·바지 중 하나라도 조건에 맞으면 한 벌 카드 하나로
     const entries = D.items.flatMap((i) => {
+      if (i.twin) return [];  // 사이즈만 다른 같은 옷은 앞 카드의 상세에 함께 보인다
       if (!i.suit) return pass(i) ? [i] : [];
       if (i.id !== i.suit.jacket) return [];
       return [ITEMS[i.suit.jacket], ITEMS[i.suit.pants]].some((x) => x && pass(x)) ? [suitOf(i.suit)] : [];
@@ -710,7 +760,7 @@ function setDraft(slot, id) {
   localStorage.setItem(DRAFT_STORE, JSON.stringify(d));
 }
 function pickFor(slot) {
-  const list = D.items.filter((i) => i.slot === slot && i.status === "보유")
+  const list = D.items.filter((i) => i.slot === slot && i.status === "보유" && !i.twin)
     .sort((a, b) => FAM_ORDER.indexOf(a.fam) - FAM_ORDER.indexOf(b.fam) || a.L - b.L);
   openSheet(`${SLOT_KO[slot]} 고르기`, [
     el("button", { class: "btn ghost", style: "margin-top:12px", text: "이 칸 비우기", onclick: () => { setDraft(slot, null); closeSheet(); route(); } }),
@@ -746,7 +796,7 @@ function looksView() {
       const items = l.ids.map((id) => ITEMS[id]).filter(Boolean);
       return el("div", { class: "saved" },
         el("h3", {}, el("span", { class: "no", style: "margin-right:8px", text: l.at.slice(5) }), l.name),
-        el("div", { class: "row4" }, withSuits(items).map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
+        el("div", { class: "row4 n" + withSuits(items).length }, withSuits(items).map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
         chips(items),
         el("div", { class: "actions" },
           el("button", { class: "btn", text: "입었음 · 문장 복사", onclick: () => copy(wornText(l.ids, l.name), "복사했어요.") }),
@@ -839,22 +889,32 @@ function showSuit(id) {
       el("button", { class: "btn fill", text: "입었음 · 문장 복사", onclick: () => copy(wornText(ids), "복사했어요. Claude에게 붙여 넣으세요.") }),
       el("button", { class: "btn", text: "코디 칸에 넣기", onclick: () => { setDraft("outer", j.id); setDraft("bottom", p.id); closeSheet(); location.hash = "#closet/looks"; } }))));
 }
+// "어깨 51 / 가슴 59" 꼴의 실측을 부위별 줄로(두 사이즈 나란히)
+function measRows(sizes) {
+  const read = (s) => Object.fromEntries((s.meas || "").split("/").map((p) => p.trim().match(/^(.+?)\s+([\d.~]+)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
+  const all = sizes.map(read);
+  return Object.keys(Object.assign({}, ...all)).map((k) => el("tr", {}, el("th", { text: k }), all.map((m) => el("td", { text: m[k] || "-" }))));
+}
 function showItem(id) {
   const i = ITEMS[id];
   if (!i) return;
+  if (i.twin) return showItem(i.twin);
   const inLooks = looksWith([id]);
   const box = photo(i, "", true);
   box.onclick = () => zoom([i]);
   const row = (k, v) => (v ? [el("dt", { text: k }), el("dd", {}, v)] : null);
-  openSheet(`${i.id} · ${i.cat}`, el("div", { class: "detail" },
+  const sizes = i.sizes && el("table", { class: "sizes" },
+    el("thead", {}, el("tr", {}, el("th", { text: "cm" }), i.sizes.map((s) => el("th", { text: `${s.size} 사이즈` })))),
+    el("tbody", {}, measRows(i.sizes), el("tr", {}, el("th", { text: "핏" }), i.sizes.map((s) => el("td", { text: s.fit })))));
+  openSheet(`${i.sizes ? i.sizes.map((s) => s.id).join(" · ") : i.id} · ${i.cat}`, el("div", { class: "detail" },
     box,
     el("div", { class: "brand", style: "margin-top:14px", text: i.brand }),
     el("h3", { text: i.name }),
     el("dl", { class: "spec" },
       row("색", el("span", {}, el("span", { class: "dot", style: `background:${i.hex}` }), i.color)),
       row("계절", seasonText(i)),
-      row("사이즈", i.size), row("핏", i.fit), row("손이 감", i.freq), row("상태", i.status === "보유" ? "보유" : "보유 여부 확인 필요"),
-      row("소재", i.mat), row("실측 cm", i.meas), row("착용감", i.memo), row("메모", i.note)),
+      row("사이즈", i.sizes ? `${i.sizes.map((s) => s.size).join("·")} 두 벌` : i.size), i.sizes ? null : row("핏", i.fit), row("손이 감", i.freq), row("상태", i.status === "보유" ? "보유" : "보유 여부 확인 필요"),
+      row("소재", i.mat), i.sizes ? row("실측", sizes) : row("실측 cm", i.meas), row("착용감", i.memo), row("메모", i.note)),
     inLooks.length ? [sub("이 옷이 들어간 코디"), el("ul", { class: "shelf" }, inLooks.map((t) => el("li", {}, el("span", { class: "n", text: t }))))] : null,
     el("div", { class: "actions" },
       el("button", { class: "btn fill", text: "입었음 · 문장 복사", onclick: () => copy(wornText([id]), "복사했어요. Claude에게 붙여 넣으세요.") }),

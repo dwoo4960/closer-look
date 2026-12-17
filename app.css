@@ -105,11 +105,15 @@ button { font: inherit; color: inherit; }
 
 /* 코디 */
 .look-title { font-family: var(--serif-ko); font-size: 18px; font-weight: 500; margin: 0 0 12px; }
-.hero { position: relative; aspect-ratio: 4 / 5; cursor: zoom-in; }
-.tag {
-  position: absolute; left: 0; bottom: 0; background: var(--paper); padding: 6px 10px 4px 0;
-  font-family: var(--mono); font-size: 10px; letter-spacing: .08em; z-index: 1;
-}
+.board { position: relative; aspect-ratio: 4 / 5; background: #fcfbf6; margin: 12px -20px 14px; overflow: hidden; }
+.board .cut { position: absolute; height: auto; cursor: pointer; opacity: 0; transition: opacity .35s; filter: drop-shadow(0 0 .6px #fcfbf6) drop-shadow(0 0 .6px #fcfbf6); } /* 어두운 옷끼리 겹쳐도 경계가 보이게 */
+.board .cut.on { opacity: 1; }
+.lead { position: absolute; height: 0; border-top: 1px dotted #8d887f; }
+.tagline { position: absolute; z-index: 9; width: 20%; padding-bottom: 3px; text-align: center; cursor: pointer; line-height: 1.2; }
+.tagline.l { left: 10px; width: 19%; } .tagline.r { right: 10px; }
+.tagline b { display: block; font-weight: 500; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
+.tagline span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 1px; font-size: 7.5px; color: var(--sub); }
+.tagline em { display: inline-block; margin-top: 2px; background: var(--ink); color: var(--paper); font: 8px var(--mono); padding: 1px 4px; }
 .pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .pieces .ph { aspect-ratio: 4 / 5; cursor: zoom-in; }
 .cap { margin-top: 6px; }
@@ -128,7 +132,10 @@ button { font: inherit; color: inherit; }
 .btn.ghost { border-color: var(--line); color: var(--sub); }
 .alt-look { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .alt-look .row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.alt-look .row4.n5, .saved .row4.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.alt-look .row4.n3, .saved .row4.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .alt-look .ph { aspect-ratio: 4 / 5; cursor: pointer; }
+.row4 .ph img, .pieces .ph img { transform: scale(1.04); } /* 작은 칸에서 줄일 때 가장자리에 생기는 점을 가린다 */
 .alt-look h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 15px; margin: 0; }
 .alt-look h3 .no { margin-right: 8px; }
 .alt-look p { font-size: 13px; color: var(--sub); margin: 0; }
@@ -162,13 +169,6 @@ button { font: inherit; color: inherit; }
 .shelf.wait .cap { margin-top: 3px; font-size: 10px; color: var(--sub); }
 
 /* 읽을거리 */
-.reads { margin: 0; padding: 0; list-style: none; counter-reset: r; }
-.reads li { counter-increment: r; display: grid; grid-template-columns: 30px 1fr; padding: 11px 0; border-bottom: 1px solid var(--line); }
-.reads li::before { content: counter(r, decimal-leading-zero); font-family: var(--serif-en); font-style: italic; font-size: 18px; line-height: 1.2; }
-.reads a { text-decoration: none; font-family: var(--serif-ko); font-size: 14px; line-height: 1.5; }
-.reads .src { display: block; font-family: var(--mono); font-size: 10px; color: var(--sub); margin-top: 3px; }
-.reads.plain li { grid-template-columns: 1fr; }
-.reads.plain li::before { content: none; }
 
 /* 옷장: 하위 메뉴, 거르개, 격자 */
 .seg { display: flex; gap: 18px; margin: 18px 0 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
@@ -189,11 +189,20 @@ button { font: inherit; color: inherit; }
 .cat-head span { font-family: var(--mono); font-size: 10px; color: var(--sub); letter-spacing: .08em; }
 
 /* 취향 */
+.news { padding: 18px 0 20px; border-bottom: 1px solid var(--line); }
+.news-k { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--sub); }
+.news-k b { font-weight: 400; color: var(--ink); border: 1px solid var(--ink); padding: 1px 7px; }
+.news h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 20px; line-height: 1.45; letter-spacing: -.02em; margin: 6px 0 8px; }
+.news-mine { margin-top: 14px; padding-left: 12px; border-left: 2px solid var(--ink); }
+.news-mine h4 { font-size: 11.5px; font-weight: 400; color: var(--sub); margin: 0 0 3px; }
+.news-mine p { font-size: 13.5px; line-height: 1.75; margin: 0; }
+.news-src { list-style: none; margin: 14px 0 0; padding: 0; }
+.news-src a { display: block; text-decoration: none; padding: 5px 0; font-size: 12.5px; line-height: 1.5; }
+.news-src a span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.news-src small { display: block; font-size: 11px; color: var(--sub); }
 .diag h1 { font-family: var(--serif-ko); font-weight: 500; font-size: 29px; line-height: 1.36; letter-spacing: -.03em; margin: 20px 0 14px; }
 .diag > h2 { font-family: var(--serif-ko); font-weight: 500; font-size: 23px; line-height: 1.4; letter-spacing: -.03em; margin: 18px 0 12px; }
 .diag .note + .note { margin-top: 12px; }
-.said { font-family: var(--serif-ko); font-size: 17px; line-height: 1.6; margin: 20px 0 6px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.said span { display: block; font-family: var(--sans, inherit); font-size: 11px; color: var(--sub); }
 .style .lab { font-size: 11.5px; color: var(--sub); }
 .style .stage h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 18px; line-height: 1.45; margin: 1px 0 3px; }
 .style .four { margin-top: 12px; }
@@ -313,6 +322,9 @@ button { font: inherit; color: inherit; }
 .spec { margin: 14px 0 0; display: grid; grid-template-columns: 74px 1fr; border-top: 1px solid var(--line); }
 .spec dt, .spec dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .spec dt { color: var(--sub); font-size: 12px; }
+.sizes { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sizes th, .sizes td { text-align: left; font-weight: 400; padding: 3px 8px 3px 0; }
+.sizes thead th, .sizes tbody th { color: var(--sub); font-size: 12px; }
 .spec dd .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.15); }
 .pick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin-top: 14px; }
 .pick-grid .cell { cursor: pointer; }
