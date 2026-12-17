@@ -190,7 +190,13 @@ button { font: inherit; color: inherit; }
 
 /* 취향 */
 .diag h1 { font-family: var(--serif-ko); font-weight: 500; font-size: 29px; line-height: 1.36; letter-spacing: -.03em; margin: 20px 0 14px; }
+.diag > h2 { font-family: var(--serif-ko); font-weight: 500; font-size: 23px; line-height: 1.4; letter-spacing: -.03em; margin: 18px 0 12px; }
 .diag .note + .note { margin-top: 12px; }
+.said { font-family: var(--serif-ko); font-size: 17px; line-height: 1.6; margin: 20px 0 6px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.said span { display: block; font-family: var(--sans, inherit); font-size: 11px; color: var(--sub); }
+.style .lab { font-size: 11.5px; color: var(--sub); }
+.style .stage h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 18px; line-height: 1.45; margin: 1px 0 3px; }
+.style .four { margin-top: 12px; }
 .cap2 { font-size: 11px; line-height: 1.6; color: var(--sub); margin: 0 0 8px; }
 .cap2.after { margin: 9px 0 0; }
 .pal { margin-top: 24px; }

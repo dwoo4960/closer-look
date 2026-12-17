@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612171132";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612171149";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -486,15 +486,27 @@ function tastePhoto(id) {
 const tastePics = (ids) => el("div", { class: "pieces" }, ids.map((id) => el("div", {}, tastePhoto(id),
   el("div", { class: "cap" }, el("div", { class: "brand", text: anyItem(id).brand })))));
 function tasteView() {
-  const t = D.taste, h = t.hits;
+  const t = D.taste, h = t.hits, s = t.style;
   const colors = (label, g) => [el("p", {}, label, el("span", { text: `${g.n}벌` })),
     el("div", { class: "palette", role: "img", "aria-label": g.colors.map((c) => `${c.ko} ${c.n}벌`).join(", ") },
       g.colors.map((c) => el("span", { style: `flex:${c.n};background:${c.hex}`, title: `${c.ko} ${c.n}벌` })))];
-  const body = (n) => el("dl", { class: "four" }, n.lines.map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: v }))));
+  const four = (lines) => el("dl", { class: "four" }, lines.map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: v }))));
+  const body = (n) => four(n.lines);
+  const lines = (a) => a.map((line, k) => [k ? el("br") : null, line]).flat();
   const [first, ...rest] = t.notes;
   return [
-    el("section", { class: "diag" }, sec("Taste", `지금 취향 · ${t.asof}`),
-      el("h1", {}, t.title.map((line, k) => [k ? el("br") : null, line]).flat()),
+    el("section", { class: "diag style" }, sec("Style", "내가 추구하는 스타일"),
+      el("h1", {}, lines(s.title)),
+      el("p", { class: "note", text: s.text }),
+      el("p", { class: "said" }, `“${s.quote}”`, el("span", { text: "내가 한 말" })),
+      el("p", { class: "cap2 after", text: s.proof }),
+      s.parts.map((p) => el("article", { class: "stage" },
+        el("div", { class: "lab", text: p.label }), el("h3", { text: p.title }),
+        el("p", { class: "cnt", text: p.count }),
+        el("p", { class: "rd", text: p.text }), tastePics(p.picks))),
+      four(s.rows)),
+    el("section", { class: "diag" }, sec("Now", `지금 취향 · ${t.asof}`),
+      el("h2", {}, lines(t.title)),
       t.text.map((p) => el("p", { class: "note", text: p })),
       el("div", { class: "pal" }, colors("최근 1년", t.recent), colors("그 전까지", t.before)),
       sub("지금을 보여 주는 옷"), tastePics(t.picks)),
