@@ -105,11 +105,11 @@ button { font: inherit; color: inherit; }
 
 /* 코디 */
 .board { position: relative; aspect-ratio: 4 / 5; background: #fcfbf6; margin: 12px -20px 14px; overflow: hidden; }
-.board .cut { position: absolute; height: auto; cursor: pointer; opacity: 0; transition: opacity .35s; filter: drop-shadow(0 0 .6px #fcfbf6) drop-shadow(0 0 .6px #fcfbf6); } /* 어두운 옷끼리 겹쳐도 경계가 보이게 */
+.board .cut { position: absolute; height: auto; cursor: pointer; opacity: 0; transition: opacity .35s; filter: drop-shadow(0 0 .35px rgba(252, 251, 246, .8)); } /* 어두운 옷끼리 겹쳐도 경계가 보이게 */
 .board .cut.on { opacity: 1; }
 .lead { position: absolute; height: 0; border-top: 1px dotted #8d887f; }
 .tagline { position: absolute; z-index: 9; width: 20%; padding-bottom: 3px; text-align: center; cursor: pointer; line-height: 1.2; }
-.tagline.l { left: 10px; width: 19%; } .tagline.r { right: 10px; }
+.tagline.l { left: 10px; width: 19%; } .tagline.r { right: 10px; } .tagline.slim { width: 17.4%; } .tagline.slim span { -webkit-line-clamp: 4; }
 .tagline b { display: block; font-weight: 500; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
 .tagline span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 1px; font-size: 7.5px; color: var(--sub); }
 .tagline em { display: inline-block; margin-top: 2px; background: var(--ink); color: var(--paper); font: 8px var(--mono); padding: 1px 4px; }

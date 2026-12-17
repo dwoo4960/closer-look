@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612171518";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612171758";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -367,19 +367,21 @@ function layout(items, extras) {
     put(wear[1], { cx: 51, y: 12, h: tall(wear[1], 70), w: 34, z: 4, side: "r", line: 19 });
     put(wear[2], { right: 77.5, y: 21, h: tall(wear[2], 68) * 0.94, w: 31, z: 3, side: "r", line: 35 });
   } else if (wear.length === 2) {
-    put(wear[0], { left: 21.5, y: 8, h: tall(wear[0], 95), w: 36, z: 5, side: "l", line: 36 });
-    put(wear[1], { right: 77.5, y: 13, h: tall(wear[1], 68), w: 38, z: 4, side: "r", line: 30 });
-  } else put(wear[0], { left: 23, y: 10, h: 50, w: 43, z: 5, side: "l", line: 36 });
-  put(tie, { cx: 66, y: 26, h: 27, w: 8, z: 4, side: "r", line: 49 });
+    put(wear[0], { left: 21.5, y: 8, h: tall(wear[0], 95), w: 34, z: 5, side: "l", line: 36 });
+    put(wear[1], { right: 77.5, y: 13, h: tall(wear[1], 68), w: 33, z: 4, side: "r", line: 30 });
+  } else put(wear[0], { left: 21.5, y: 10, h: 50, w: 40, z: 5, side: "l", line: 36 });
+  put(tie, { cx: 66, y: 26, h: 27, w: 8, z: 4, side: "r", line: 49, slim: true });
   const alone = wear.length === 1;
-  put(bottom, { cx: 61, y: alone ? 44 : 56, h: alone ? 66 : 58, w: 30, z: 6, side: "r", line: 84 });
-  put(belt, { cx: 61, y: alone ? 39 : 51.5, h: 12, w: 17, z: 7, side: "r", line: tie ? 64 : 55 });
-  put(shoes, { cx: 40, y: 94, h: 20, w: 27, z: 8, side: "l", line: 110, floor: 116 });
+  // 벨트와 신발은 겉옷 아래 빈 왼쪽에 놓아 바지와 겹치지 않게 한다(어두운 옷끼리 겹치면 경계가 뭉개진다)
+  put(bottom, { cx: alone ? 62.5 : 62, y: alone ? 48 : 56, h: alone ? 64 : 58, w: 30, z: 6, side: "r", line: 84, slim: alone });
+  put(belt, { cx: 35, y: 79, h: 12, w: 16, z: 7, side: "l", line: 86 });
+  put(shoes, { cx: 34, y: 94, h: 19, w: 25.5, z: 8, side: "l", line: 108, floor: 116 });
   for (const o of out) {
     const ratio = o.p.cut.w / o.p.cut.h;
     o.w = Math.min(o.w, o.h * ratio); o.h = o.w / ratio;
     o.x = o.left ?? (o.right != null ? o.right - o.w : o.cx - o.w / 2);
-    if (o.floor) o.y = o.floor - o.h;
+    if (o.floor) { o.y = o.floor - o.h; if (o.h < 12) o.line = o.y + o.h * 0.65; }  // 납작한 샌들은 점선을 바닥 쪽으로 내린다
+    if (o.p === wear[0]) o.slim = true;  // 겉옷 소매와 셔츠 소매 옆 이름표는 좁혀 글자가 옷에 닿지 않게
     if (o.line > o.y + o.h - 3) o.line = o.y + o.h * 0.6;  // 반바지처럼 짧은 옷은 점선도 올린다
   }
   const tied = out.find((o) => o.p === tie), shirt = out.find((o) => o.p.cat === "셔츠");
@@ -396,7 +398,7 @@ function board(look) {
   const spots = layout(items, extras), pc = (v) => `${v}%`, ph = (v) => `${(v / BOARD_H) * 100}%`;
   return el("div", { class: "board" },
     spots.map((o) => {
-      const to = o.x + o.w * (o.floor ? 0.25 : 0.5);  // 점선은 옷 뒤로 숨는다. 흰 신발은 비쳐서 앞코까지만
+      const to = o.x + o.w * (o.floor ? 0.25 : o.side === "l" ? 0.35 : 0.72);  // 점선은 옷 뒤로 숨는다. 바지 다리 사이로 비치지 않게 바깥쪽에서 끝낸다
       return el("i", { class: "lead", style: `top:${ph(o.line)};` + (o.side === "l" ? `left:10px;right:${pc(100 - to)}` : `left:${pc(to)};right:10px`) });
     }),
     spots.map((o) => {
@@ -405,7 +407,7 @@ function board(look) {
       seen.observe(img);
       return img;
     }),
-    spots.map((o) => el("a", { class: "tagline " + o.side, style: `bottom:${ph(BOARD_H - o.line)}`, onclick: () => showItem(o.p.id) },
+    spots.map((o) => el("a", { class: `tagline ${o.side}${o.slim ? " slim" : ""}`, style: `bottom:${ph(BOARD_H - o.line)}`, onclick: () => showItem(o.p.id) },
       el("b", { text: o.p.brand }), el("span", { text: o.p.short }), o.p.id === wake ? el("em", { text: "Wake" }) : null)));
 }
 // 무드 이름을 크게, 색 조합은 작게(docs/plan.md Q47)
