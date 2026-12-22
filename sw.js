@@ -1,5 +1,5 @@
 // 오프라인에서도 마지막으로 받은 호를 볼 수 있게 한다. 자료·잠금 정보는 새것 먼저, 글꼴·사진은 저장된 것 먼저.
-const SHELL = "tbh-shell-202612222329";
+const SHELL = "tbh-shell-202612230700";
 const STATIC = "tbh-static-v1";
 const FILES = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "vendor/fonts.css",
   "vendor/photoswipe/photoswipe.css", "vendor/photoswipe/photoswipe.esm.min.js"];
