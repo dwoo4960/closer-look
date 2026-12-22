@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612222212";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612222329";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -408,7 +408,7 @@ function board(look) {
       return img;
     }),
     spots.map((o) => el("a", { class: `tagline ${o.side}${o.slim ? " slim" : ""}`, style: `bottom:${ph(BOARD_H - o.line)}`, onclick: () => showItem(o.p.id) },
-      el("b", { text: o.p.brand }), el("span", { text: o.p.short }), o.p.id === wake ? el("em", { text: "Wake" }) : null)));
+      el("b", { text: o.p.brand }), el("span", { text: o.p.short }), o.p.id === wake ? el("em", { text: look.wake.tag || "Wake" }) : null)));
 }
 // 무드 이름을 크게, 색 조합은 작게(docs/plan.md Q47)
 const lookName = (look) => (look.mood ? `${look.mood} · ${look.title}` : look.title);
@@ -417,7 +417,7 @@ function lookHead(look) {
   return el("div", { class: "mood" },
     el("h3", {}, look.mood || look.title, look.mood ? el("small", { text: look.title }) : null),
     look.line ? el("p", { text: look.line }) : null,
-    wake ? el("p", { class: "wake", text: `잠든 옷 깨우기: ${wake.brand} ${wake.short} (${look.wake.why})` }) : null);
+    wake ? el("p", { class: "wake", text: look.wake.say || `잠든 옷 깨우기: ${wake.brand} ${wake.short} (${look.wake.why})` }) : null);
 }
 // 왜 이렇게 골랐는지: 참고 룩에서 뽑은 방식 이름과 색·실루엣 한 줄씩(docs/plan.md Q47)
 function lookHow(look) {
