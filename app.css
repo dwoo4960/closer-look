@@ -316,16 +316,12 @@ button { font: inherit; color: inherit; }
 .notes li p { margin: 4px 0 0; font-size: 13px; color: #3d3a35; line-height: 1.7; }
 
 /* 코디 만들기 */
-.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.slot { cursor: pointer; }
-.slot .ph { aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; }
-.slot .ph.empty { border: 1px dashed var(--sub); background: transparent; color: var(--sub); font-size: 11px; }
-.slot .no { display: block; margin-top: 4px; }
-.namefield { width: 100%; border: 0; border-bottom: 1px solid var(--ink); background: transparent; font: 15px var(--serif-ko); padding: 6px 0; margin-top: 14px; border-radius: 0; outline: none; }
 .saved { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .saved h3 { margin: 0; font-family: var(--serif-ko); font-weight: 500; font-size: 15px; }
 .saved .row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
 .saved .ph { aspect-ratio: 4 / 5; }
+.saved .ph { cursor: pointer; }
+.worn-memo { font-family: var(--serif-ko); font-size: 13.5px; line-height: 1.7; margin: 8px 0 0; border-left: 2px solid var(--ink); padding-left: 10px; }
 
 /* 구매 */
 .rec { padding: 14px 0; border-bottom: 1px solid var(--line); }

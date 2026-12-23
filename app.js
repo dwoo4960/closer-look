@@ -3,7 +3,6 @@
 import PhotoSwipe from "./vendor/photoswipe/photoswipe.esm.min.js";
 
 const KEY_STORE = "tbh.key";
-const DRAFT_STORE = "tbh.draft";
 const LOOKS_STORE = "tbh.looks";
 const GH_STORE = "tbh.gh";        // 반응을 보낼 GitHub 토큰(이 휴대폰에만)
 const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
@@ -14,11 +13,10 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231433";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231439";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
-const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
 const SLOT_KO = { outer: "아우터", top: "상의", bottom: "하의", shoes: "신발", acc: "소품" };
 // 옷장 칸(이 순서로 머리글 아래에 모은다). 정장은 재킷·바지를 한 벌로 Suit 칸에 둔다(2026-12-17 본인 요청)
 const CATS = [["outer", "Outer"], ["top", "Top"], ["bottom", "Pants"], ["suit", "Suit"], ["shoes", "Shoes"], ["acc", "Acc"]];
@@ -303,9 +301,6 @@ function sitSheet() {
     s.events.length ? null : el("p", { class: "small", style: "margin-top:12px", text: s.status === "캘린더 읽음" ? "이 날은 캘린더 일정이 없어요." : `캘린더: ${s.status}` }),
   ].filter(Boolean));
 }
-function chips(items) {
-  return el("div", { class: "chips" }, items.map((i) => el("span", { style: `background:${i.hex}`, title: i.color })));
-}
 // 코디 한 벌에 남긴 내 반응(이 휴대폰에 기억). swap은 추천과 다르게 입은 옷 {추천 옷: 실제 입은 옷}(Q51)
 function reactState(look, day, wx) {
   const key = `${day}|${look.pieces.join(" ")}`;  // 아침 갱신으로 코디가 바뀌어도 반응이 다른 코디로 옮겨 붙지 않게
@@ -316,6 +311,7 @@ function reactState(look, day, wx) {
     const cur = { ...(all[key] || {}), ...patch };
     const ids = actual(cur), swapped = ids.some((id, k) => id !== look.pieces[k]);
     cur.blame = (cur.blame || []).filter((id) => ids.includes(id));
+    cur.title = lookName(look); cur.ids = ids;  // 옷장 › 입은 코디에서 갱신 전에도 보이게
     all[key] = cur;
     const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
     for (const k of Object.keys(all)) if (k.slice(0, 10) < old) delete all[k];
@@ -341,6 +337,7 @@ function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx
     const tog = (label, on, fn, cls = "rb") => el("button", { class: cls + (on ? " on" : ""), text: label, onclick: fn, "aria-pressed": on ? "true" : "false" });
     const verdict = (v) => () => set({ verdict: s.verdict === v ? null : v, tags: [], blame: [], memo: "", other: false });
     const tags = (s.verdict === "good" ? GOOD_TAGS : BAD_TAGS).filter((t) => t !== "주변 반응" || s.worn);
+    const praised = s.verdict === "good" && (s.tags || []).includes("주변 반응");  // 누가 뭐라고 했는지 적는 칸을 바로 연다(Q65)
     const blame = s.blame || [], marking = s.verdict === "bad", other = !!(s.other || s.memo);
     if (boardEl) {
       // 벨트·타이 같은 소품은 표시하지 않는다(배우는 것은 겉옷·상의·하의·신발의 짝). 소품이 문제면 ‘기타’에 적는다
@@ -350,7 +347,7 @@ function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx
       for (const node of boardEl.querySelectorAll("[data-id]")) node.classList.toggle("blamed", marking && blame.includes(node.dataset.id));
     }
     const piece = (id) => (ITEMS[id] ? `${ITEMS[id].brand} ${ITEMS[id].cat || ITEMS[id].short}` : id);
-    const memo = el("input", { class: "rb-memo", type: "text", maxlength: "80", placeholder: "직접 적기", value: s.memo || "", "aria-label": "이유 직접 적기" });
+    const memo = el("input", { class: "rb-memo", type: "text", maxlength: "80", placeholder: praised ? "누가 뭐라고 했나요? (안 적어도 돼요)" : "직접 적기", value: s.memo || "", "aria-label": "이유 직접 적기" });
     memo.onchange = () => set({ memo: memo.value.trim() });
     const flip = (t) => () => set({ tags: (s.tags || []).includes(t) ? s.tags.filter((x) => x !== t) : [...(s.tags || []), t] });
     root.replaceChildren(...[
@@ -359,12 +356,12 @@ function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx
         tog("좋아", s.verdict === "good", verdict("good")),
         tog("별로", s.verdict === "bad", verdict("bad")),
         el("button", { class: "rb rb-more-b", text: "⋯", "aria-label": "더 보기", onclick: () => openSheet("이 코디로", el("div", { class: "menu" },
-          el("button", { text: "내 코디로 담기", onclick: () => { saveLook(lookName(look), ids); closeSheet(); toast("옷장 › My Looks에 담았어요."); } }),
+          el("button", { text: "내 코디로 담기", onclick: () => { saveLook(lookName(look), ids); closeSheet(); toast("옷장 › 입은 코디 아래에 담았어요."); } }),
           el("button", { text: "Claude에게 자세히 묻기 · 문장 복사", onclick: () => { closeSheet(); copy(wornText(ids, lookName(look)) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요."); } }))) })),
       s.verdict ? el("div", { class: "rb-tags" }, el("span", { class: "rb-q", text: s.verdict === "good" ? "좋았던 점" : "아쉬운 점" }),
         tags.map((t) => tog(t, (s.tags || []).includes(t), flip(t), "rtag")),
         tog("기타", other, () => set({ other: !other, memo: "" }), "rtag")) : null,
-      s.verdict && other ? memo : null,
+      s.verdict && (other || praised) ? memo : null,
       marking && boardEl ? el("p", { class: "rb-hint", text: blame.length ? `어긋난 옷: ${blame.map(piece).join(", ")}. 다시 누르면 풀려요.`
         : "어긋난 옷이 있으면 위 그림에서 한두 벌 눌러 주세요. 안 누르면 이 코디만 덜 보여 드려요." }) : null].filter(Boolean));
   };
@@ -450,7 +447,8 @@ function lookHead(look) {
   return el("div", { class: "mood" },
     el("h3", {}, look.mood || look.title, look.mood ? el("small", { text: look.title }) : null),
     look.line ? el("p", { text: look.line }) : null,
-    wake ? el("p", { class: "wake", text: look.wake.say || `잠든 옷 깨우기: ${wake.brand} ${wake.short} (${look.wake.why})` }) : null);
+    wake ? el("p", { class: "wake", text: look.wake.say || `잠든 옷 깨우기: ${wake.brand} ${wake.short} (${look.wake.why})` }) : null,
+    look.praised ? el("p", { class: "wake", text: `주변 반응이 좋았던 코디예요(${look.praised.date.slice(5).replace("-", ".")}).${look.praised.memo ? " “" + look.praised.memo + "”" : ""}` }) : null);
 }
 // 왜 이렇게 골랐는지: 참고 룩에서 뽑은 방식 이름과 색·실루엣 한 줄씩(docs/plan.md Q47)
 function lookHow(look) {
@@ -754,7 +752,7 @@ function closetSeg(on) {
   const left = cardQueue().length;
   return el("nav", { class: "seg" }, link("#closet", "Pieces", String(D.taste.count)),
     left ? link("#closet/cards", "빈칸", String(left)) : null,
-    link("#closet/gaps", "빈자리"), link("#closet/looks", "My Looks", String(savedLooks().length || "")));
+    link("#closet/gaps", "빈자리"), link("#closet/looks", "입은 코디", String(wornList().length || "")));
 }
 
 // ── 빈칸 채우기 카드: 핏·손이 가는 정도 ‘모름’, 확인 안 된 무늬 속 색 ─────────────
@@ -904,64 +902,54 @@ function gapsView() {
   ];
 }
 
-// ── 내 코디(이 휴대폰에만 저장) ─────────────────────────────────────────
+// ── 입은 코디(Q65): 착용 일지에 쌓인 코디. 주변 반응이 좋았던 것을 맨 위에 모은다 ─────────
 const savedLooks = () => JSON.parse(localStorage.getItem(LOOKS_STORE) || "[]");
-const draft = () => JSON.parse(localStorage.getItem(DRAFT_STORE) || "{}");
 function saveLook(name, ids) {
   const list = savedLooks();
   list.unshift({ name, ids, at: new Date().toISOString().slice(0, 10) });
   localStorage.setItem(LOOKS_STORE, JSON.stringify(list.slice(0, 60)));
 }
-function setDraft(slot, id) {
-  const d = draft();
-  if (id) d[slot] = id; else delete d[slot];
-  localStorage.setItem(DRAFT_STORE, JSON.stringify(d));
+// 노트북이 대장에 적은 것(D.worn)에, 이 휴대폰에서 방금 눌러 아직 대장에 안 들어간 것을 더한다
+function wornList() {
+  const done = new Set((D.worn || []).map((w) => `${w.date}|${w.ids.join(" ")}`));
+  const mine = Object.entries(load(REACT_STORE, {})).filter(([, s]) => s.worn && s.ids).map(([k, s]) => ({
+    date: k.slice(0, 10), ids: s.ids, title: s.title || "", verdict: { good: "좋아", bad: "별로" }[s.verdict] || "", tags: s.tags || [], memo: s.memo || "",
+    praised: s.verdict === "good" && (s.tags || []).includes("주변 반응"), swapped: !!(s.swap && Object.keys(s.swap).length), wait: true }))
+    .filter((w) => !done.has(`${w.date}|${w.ids.join(" ")}`));
+  return [...mine, ...(D.worn || [])].sort((a, b) => b.date.localeCompare(a.date));
 }
-function pickFor(slot) {
-  const list = D.items.filter((i) => i.slot === slot && i.status === "보유" && !i.twin)
-    .sort((a, b) => FAM_ORDER.indexOf(a.fam) - FAM_ORDER.indexOf(b.fam) || a.L - b.L);
-  openSheet(`${SLOT_KO[slot]} 고르기`, [
-    el("button", { class: "btn ghost", style: "margin-top:12px", text: "이 칸 비우기", onclick: () => { setDraft(slot, null); closeSheet(); route(); } }),
-    el("div", { class: "pick-grid" }, list.map((i) => cell(i, () => { setDraft(slot, i.id); closeSheet(); route(); }))),
-  ]);
+function lookRow(ids) {
+  const items = withSuits(ids.map((id) => ITEMS[id]).filter(Boolean));
+  return el("div", { class: "row4 n" + items.length }, items.map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; }));
 }
-function looksView() {
-  const d = draft();
-  const chosen = SLOTS.map(([k]) => ITEMS[d[k]]).filter(Boolean);
-  const name = el("input", { class: "namefield", placeholder: "코디 이름 (예: 금요일 미팅)", maxlength: "30" });
+function wornRow(w) {
+  const marks = [
+    w.praised ? el("span", { class: "mark fill", text: "주변 반응" }) : null,
+    w.verdict ? el("span", { class: "mark", text: w.verdict }) : null,
+    w.tags.filter((t) => t !== "주변 반응").map((t) => el("span", { class: "mark soft", text: t })),
+    w.swapped ? el("span", { class: "mark soft", text: "바꿔 입음" }) : null,
+    w.wait ? el("span", { class: "mark soft", text: "다음 갱신 때 기록" }) : null].flat().filter(Boolean);
+  return el("div", { class: "saved" },
+    el("h3", {}, el("span", { class: "no", style: "margin-right:8px", text: w.date.slice(5).replace("-", ".") }), w.title || "직접 기록한 코디"),
+    lookRow(w.ids),
+    marks.length ? el("div", { class: "marks" }, marks) : null,
+    w.memo ? el("p", { class: "worn-memo", text: w.memo }) : null,
+    w.wx ? el("p", { class: "small", style: "margin-top:6px", text: w.wx }) : null);
+}
+function wornView() {
+  const all = wornList(), praised = all.filter((w) => w.praised), rest = all.filter((w) => !w.praised), saved = savedLooks();
   return [
-    sec("My Looks", "직접 맞춰 보기"), closetSeg("#closet/looks"),
-    el("p", { class: "lede", text: "칸을 눌러 옷을 고르면 색 띠로 바로 맞춰 볼 수 있어요. 저장은 이 휴대폰에만 됩니다." }),
-    el("div", { class: "slots" }, SLOTS.map(([k, t]) => {
-      const item = ITEMS[d[k]];
-      return el("div", { class: "slot", onclick: () => pickFor(k) },
-        item ? photo(item) : el("div", { class: "ph empty", text: "+ " + t }),
-        el("span", { class: "no", text: item ? item.brand : t }));
-    })),
-    chosen.length ? chips(chosen) : null,
-    name,
-    el("div", { class: "actions" },
-      el("button", { class: "btn fill", text: "저장", onclick: () => {
-        if (!chosen.length) return toast("옷을 하나 이상 골라 주세요.");
-        saveLook(name.value.trim() || "내 코디", chosen.map((i) => i.id));
-        localStorage.removeItem(DRAFT_STORE);
-        toast("저장했어요.");
-        route();
-      } }),
-      el("button", { class: "btn", text: "Claude에게 물어보기", onclick: () => chosen.length ? copy(`이 조합 어때? ${chosen.map((i) => `${i.id} ${i.brand} ${i.name}`).join(" / ")}. 날씨와 내 기준으로 봐 줘(/outfit).`, "복사했어요. Claude에게 붙여 넣으세요.") : toast("옷을 먼저 골라 주세요.") })),
-    sub(`저장한 코디 · ${savedLooks().length}`),
-    savedLooks().length ? savedLooks().map((l, k) => {
-      const items = l.ids.map((id) => ITEMS[id]).filter(Boolean);
-      return el("div", { class: "saved" },
-        el("h3", {}, el("span", { class: "no", style: "margin-right:8px", text: l.at.slice(5) }), l.name),
-        el("div", { class: "row4 n" + withSuits(items).length }, withSuits(items).map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
-        chips(items),
-        el("div", { class: "actions" },
-          el("button", { class: "btn", text: "입었음 · 문장 복사", onclick: () => copy(wornText(l.ids, l.name), "복사했어요.") }),
-          el("button", { class: "btn ghost", text: "지우기", onclick: () => {
-            const list = savedLooks(); list.splice(k, 1); localStorage.setItem(LOOKS_STORE, JSON.stringify(list)); route();
-          } })));
-    }) : empty("No looks yet.", "오늘 탭의 ‘내 코디로 담기’나 위 칸에서 만들어 보세요."),
+    sec("Worn", "입은 코디", all.length ? String(all.length) : null), closetSeg("#closet/looks"),
+    el("p", { class: "lede", text: "오늘 탭에서 ‘입었음’이나 ‘이렇게 입었어요’를 누른 코디가 여기에 쌓여요. 좋아에서 ‘주변 반응’을 누른 코디는 맨 위에 따로 모아요." }),
+    praised.length ? [sub(`주변 반응이 좋았던 코디 · ${praised.length}`), praised.map(wornRow)] : null,
+    praised.length ? sub(`그 밖의 입은 코디 · ${rest.length}`) : null,
+    rest.length ? rest.map(wornRow) : praised.length ? null : empty("Nothing worn yet.", "아직 기록한 코디가 없어요. 오늘 탭에서 입은 코디에 ‘입었음’을 눌러 보세요."),
+    saved.length ? fold(`담아 둔 코디 · ${saved.length}`, saved.map((l, k) => el("div", { class: "saved" },
+      el("h3", {}, el("span", { class: "no", style: "margin-right:8px", text: l.at.slice(5).replace("-", ".") }), l.name),
+      lookRow(l.ids),
+      el("div", { class: "actions" },
+        el("button", { class: "btn", text: "입었음 · 문장 복사", onclick: () => copy(wornText(l.ids, l.name), "복사했어요.") }),
+        el("button", { class: "btn ghost", text: "지우기", onclick: () => { const list = savedLooks(); list.splice(k, 1); localStorage.setItem(LOOKS_STORE, JSON.stringify(list)); route(); } }))))) : null,
     colophon(),
   ];
 }
@@ -1044,8 +1032,7 @@ function showSuit(id) {
     piece(j, "재킷"), piece(p, "바지"),
     inLooks.length ? [sub("이 정장이 들어간 코디"), el("ul", { class: "shelf" }, inLooks.map((t) => el("li", {}, el("span", { class: "n", text: t }))))] : null,
     el("div", { class: "actions" },
-      el("button", { class: "btn fill", text: "입었음 · 문장 복사", onclick: () => copy(wornText(ids), "복사했어요. Claude에게 붙여 넣으세요.") }),
-      el("button", { class: "btn", text: "코디 칸에 넣기", onclick: () => { setDraft("outer", j.id); setDraft("bottom", p.id); closeSheet(); location.hash = "#closet/looks"; } }))));
+      el("button", { class: "btn fill", text: "입었음 · 문장 복사", onclick: () => copy(wornText(ids), "복사했어요. Claude에게 붙여 넣으세요.") }))));
 }
 // "어깨 51 / 가슴 59" 꼴의 실측을 부위별 줄로(두 사이즈 나란히)
 function measRows(sizes) {
@@ -1076,13 +1063,12 @@ function showItem(id) {
     inLooks.length ? [sub("이 옷이 들어간 코디"), el("ul", { class: "shelf" }, inLooks.map((t) => el("li", {}, el("span", { class: "n", text: t }))))] : null,
     el("div", { class: "actions" },
       el("button", { class: "btn fill", text: "입었음 · 문장 복사", onclick: () => copy(wornText([id]), "복사했어요. Claude에게 붙여 넣으세요.") }),
-      i.slot !== "acc" ? el("button", { class: "btn", text: "코디 칸에 넣기", onclick: () => { setDraft(i.slot, id); closeSheet(); location.hash = "#closet/looks"; } }) : null,
       i.suit ? el("button", { class: "btn ghost", text: "정장 한 벌로 보기", onclick: () => showSuit(i.suit.jacket) }) : null)));
 }
 
 // ── 길 찾기 ─────────────────────────────────────────────────────────────
 const VIEWS = { today, reads: readsView, taste: tasteView, "taste/me": meView, closet: closetView,
-  "closet/gaps": gapsView, "closet/looks": looksView, "closet/cards": cardsView, buy: buyView, "buy/new": newView };
+  "closet/gaps": gapsView, "closet/looks": wornView, "closet/cards": cardsView, buy: buyView, "buy/new": newView };
 const MOVED = { new: "buy/new", "closet/taste": "taste" };  // 2026-12-17에 자리를 옮긴 화면
 function route() {
   let hash = location.hash.slice(1) || "today";
