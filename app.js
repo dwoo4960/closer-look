@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231345";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231405";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -440,6 +440,7 @@ function moreMoods() {
   draw(null);
   return el("section", {}, sec("More Moods", "다른 무드로 입고 싶다면"), row, box);
 }
+function fold(title, kids) { return el("details", { class: "fold" }, el("summary", { text: title }), kids); }
 function newRow(p) {
   const box = el("div", { class: "ph contain" });
   if (p.img) {
@@ -449,22 +450,24 @@ function newRow(p) {
   }
   const marks = [];
   if (p.fit && p.fit.size) marks.push(el("span", { class: "mark" + (p.soldout ? " out" : ""), text: `추정 ${p.fit.size}` }));
-  if (p.score != null) marks.push(el("span", { class: "mark soft", text: `점수 ${p.score > 0 ? "+" : ""}${p.score}` }));
+  if (p.tag) marks.push(el("span", { class: "mark soft", text: p.tag }));
+  if (p.standing) marks.push(el("span", { class: "mark soft", text: p.standing }));
+  if (p.colors > 1) marks.push(el("span", { class: "mark soft", text: `색 ${p.colors}가지` }));
   if (p.gap) marks.push(el("span", { class: "mark fill", text: `빈자리 · ${p.gap}` }));
   if (p.change) marks.push(el("span", { class: "mark", text: p.change }));
-  return el("a", { class: "row", href: p.url, target: "_blank", rel: "noopener noreferrer" }, box,
+  return el("a", { class: "row" + (p.why ? " pick" : ""), href: p.url, target: "_blank", rel: "noopener noreferrer" }, box,
     el("div", {}, el("div", { class: "meta", text: `${p.shop} · ${p.brand}` }), el("div", { class: "title", text: p.name }),
       el("div", { class: "price", text: won(p.price) }), marks.length ? el("div", { class: "marks" }, marks) : null,
-      p.reasons && p.reasons.length ? el("div", { class: "why", text: p.reasons.join(" · ") }) : null));
+      p.why ? el("div", { class: "why", text: p.why }) : null));
 }
 function today() {
-  const fresh = D.newin.fresh.filter((p) => !p.excluded);
+  const fresh = D.newin.picks.filter((p) => p.img);
   return [
     cover(),
     D.looks[0] ? el("section", {}, sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), D.looks.map(lookCard)) : null,
     moreMoods(),
     earlierSection(),
-    fresh.length ? el("section", {}, sec("New In", "매장 신상품", String(fresh.length)),
+    fresh.length ? el("section", {}, sec("New In", "볼 만한 신상품", String(D.newin.picks.length)),
       el("div", { class: "newstrip" }, fresh.slice(0, 3).map((p) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" },
         (() => { const box = el("div", { class: "ph" }); if (p.img) { const img = el("img", { alt: p.name, loading: "lazy", referrerpolicy: "no-referrer", src: p.img }); img.onload = () => img.classList.add("on"); box.append(img); } return box; })(),
         el("div", { class: "brand", text: p.brand }), el("div", { class: "price", text: won(p.price) })))),
@@ -492,19 +495,22 @@ function colophon() {
 // ── 신상품 ──────────────────────────────────────────────────────────────
 function newView() {
   const n = D.newin;
-  const fresh = n.fresh.filter((p) => !p.excluded), out = n.fresh.filter((p) => p.excluded);
   const shops = Object.entries(n.checked).map(([s, t]) => `${s} ${md(t)}`).join(" · ");
   const shelfByShop = {};
   for (const p of n.shelf) (shelfByShop[p.shop] ||= []).push(p);
   return [
-    sec("New In", "매장 4곳 · 지난 7일", fresh.length ? String(fresh.length) : null), buySeg("#buy/new"),
+    sec("New In", "매장 4곳 · 지난 7일", n.picks.length ? String(n.picks.length) : null), buySeg("#buy/new"),
     el("p", { class: "small", text: `마지막 확인 ${shops}` }),
-    sub("새로 들어온 것"),
-    fresh.length ? fresh.map(newRow) : empty("Nothing new yet.", "매일 20시에 매장 4곳을 확인해 새 상품이 생기면 여기에 사이즈 추정·점수와 함께 올라와요."),
+    el("p", { class: "small", text: "이번 주 새 상품 · " + Object.entries(n.week).map(([shop, count]) => `${shop} ${count}`).join(" · ") }),
+    sub("볼 만한 것"),
+    n.picks.length ? n.picks.map(newRow) : empty("Nothing to pick yet.", "이번 주에는 볼 만한 새 상품이 없어요. 매일 20시에 매장 4곳을 확인해요."),
+    el("p", { class: "cap2 after", text: "자주 사는 매장(어드레서·샌프란시스코마켓·아티지)을 먼저 보고, 관심 브랜드와 가진 브랜드, 요즘 사는 색을 골랐어요. 내 사이즈가 품절인 것과 튀는 색은 뺐고, 같은 색 옷을 몇 벌 가졌는지 적었어요. 색만 다른 상품은 한 장으로 묶었어요." }),
+    n.rest.length ? fold(`나머지 새 상품 · ${n.rest_total}`, [n.rest.map(newRow),
+      n.rest_total > n.rest.length ? el("p", { class: "cap2 after", text: `${n.rest_total}개 가운데 ${n.rest.length}개만 보여요.` }) : null]) : null,
     sub("내 옷장과 맞는 것"),
     n.matches.length ? n.matches.map(newRow) : empty("No match today.", `빈자리(${D.gaps.holes.map((h) => `${h.ko} ${h.row}`).join(", ") || "없음"})와 맞는 상품이 아직 없어요.`),
     n.changes.length ? [sub("재입고 · 가격 변화"), n.changes.map(newRow)] : null,
-    out.length ? [sub("걸러낸 것"), out.map(newRow)] : null,
+    n.out.length ? fold(`걸러낸 것 · ${n.out_total}`, n.out.map(newRow)) : null,
     sub(`관심 브랜드 진열 중 · ${n.shelf_total}`),
     Object.entries(shelfByShop).map(([shop, rows]) => [
       el("div", { class: "small", style: "margin-top:10px", text: shop }),
@@ -892,7 +898,7 @@ function looksView() {
 // ── 구매 ────────────────────────────────────────────────────────────────
 function buySeg(on) {
   const link = (h, t, i) => el("a", { href: h, class: on === h ? "on" : "" }, t, i ? el("i", { text: i }) : null);
-  return el("nav", { class: "seg" }, link("#buy", "구매 기록"), link("#buy/new", "신상품", String(D.newin.fresh.filter((p) => !p.excluded).length || "")));
+  return el("nav", { class: "seg" }, link("#buy", "구매 기록"), link("#buy/new", "신상품", String(D.newin.picks.length || "")));
 }
 function buyView() {
   const b = D.buying, t = D.taste;

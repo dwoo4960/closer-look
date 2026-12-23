@@ -148,6 +148,16 @@ button { font: inherit; color: inherit; }
 .row .title { font-family: var(--serif-ko); font-size: 14px; line-height: 1.45; margin: 2px 0 4px; }
 .row .price { font-size: 13px; }
 .row .why { font-size: 12px; color: var(--sub); margin-top: 4px; }
+.row.pick { grid-template-columns: 104px 1fr; padding: 14px 0; }
+.row.pick .ph { width: 104px; height: 130px; }
+.row.pick .why { font-family: var(--serif-ko); font-size: 13px; line-height: 1.7; color: var(--ink); margin-top: 8px; }
+.fold { border-bottom: 1px solid var(--line); }
+.fold summary { display: flex; justify-content: space-between; align-items: center; padding: 14px 0 12px; cursor: pointer; list-style: none;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--sub); text-transform: uppercase; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::after { content: "+"; font-family: var(--serif-en); font-size: 20px; line-height: 1; color: var(--ink); }
+.fold[open] summary::after { content: "–"; }
+.fold[open] { border-bottom: 0; }
 .marks { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .mark { font-family: var(--sans); font-size: 11px; border: 1px solid var(--ink); padding: 1px 7px; }
 .mark.soft { border-color: var(--line); color: var(--sub); }
