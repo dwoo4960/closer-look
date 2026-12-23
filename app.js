@@ -14,9 +14,10 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231418";  // 갱신 때 판 번호로 바뀐다
-const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
-const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
+const BUILD = "202612231433";  // 갱신 때 판 번호로 바뀐다
+// 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
+const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
+const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
 const SLOT_KO = { outer: "아우터", top: "상의", bottom: "하의", shoes: "신발", acc: "소품" };
 // 옷장 칸(이 순서로 머리글 아래에 모은다). 정장은 재킷·바지를 한 벌로 Suit 칸에 둔다(2026-12-17 본인 요청)
@@ -305,45 +306,72 @@ function sitSheet() {
 function chips(items) {
   return el("div", { class: "chips" }, items.map((i) => el("span", { style: `background:${i.hex}`, title: i.color })));
 }
-// 코디 반응: 입었음(그날 코디만)·좋아·별로와 이유. 누르면 바로 저장되고 잠시 뒤 한 번에 보낸다.
-function reactBar(look, day, canWear, wx) {
+// 코디 한 벌에 남긴 내 반응(이 휴대폰에 기억). swap은 추천과 다르게 입은 옷 {추천 옷: 실제 입은 옷}(Q51)
+function reactState(look, day, wx) {
   const key = `${day}|${look.pieces.join(" ")}`;  // 아침 갱신으로 코디가 바뀌어도 반응이 다른 코디로 옮겨 붙지 않게
+  const get = () => load(REACT_STORE, {})[key] || {};
+  const actual = (s = get()) => look.pieces.map((id) => (s.swap || {})[id] || id);
+  const set = (patch) => {
+    const all = load(REACT_STORE, {});
+    const cur = { ...(all[key] || {}), ...patch };
+    const ids = actual(cur), swapped = ids.some((id, k) => id !== look.pieces[k]);
+    cur.blame = (cur.blame || []).filter((id) => ids.includes(id));
+    all[key] = cur;
+    const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+    for (const k of Object.keys(all)) if (k.slice(0, 10) < old) delete all[k];
+    keep(REACT_STORE, all);
+    // pieces는 실제로 입은 조합, from은 추천했던 조합(바꿔 입었을 때만)
+    enqueue({ t: "look", day, n: look.n, title: lookName(look), pieces: ids, ...(swapped ? { from: look.pieces } : {}), worn: !!cur.worn, verdict: cur.verdict || null,
+      tags: cur.tags || [], blame: cur.verdict === "bad" ? cur.blame : [], memo: cur.verdict ? cur.memo || "" : "", wx });
+    return cur;
+  };
+  return { get, set, actual, swapped: (s = get()) => actual(s).some((id, k) => id !== look.pieces[k]) };
+}
+// 코디 반응: 입었음(그날 코디만)·좋아·별로와 이유. 누르면 바로 저장되고 잠시 뒤 한 번에 보낸다.
+// 별로일 때는 그림(boardEl)의 옷을 눌러 어긋난 옷을 한두 벌 표시한다. 표시가 없으면 이 코디만 덜 보여 준다(Q61)
+function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx)) {
   const root = el("div", { class: "react" });
   const draw = () => {
-    const s = load(REACT_STORE, {})[key] || {};
+    const s = st.get(), ids = st.actual(s), swapped = st.swapped(s);
     const set = (patch) => {
-      const all = load(REACT_STORE, {});
-      const cur = { ...(all[key] || {}), ...patch };
-      all[key] = cur;
-      const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
-      for (const k of Object.keys(all)) if (k.slice(0, 10) < old) delete all[k];
-      keep(REACT_STORE, all);
-      enqueue({ t: "look", day, n: look.n, title: lookName(look), pieces: look.pieces, worn: !!cur.worn, verdict: cur.verdict || null, tags: cur.tags || [], wx });
-      if (patch.worn) toast("입었음으로 남겼어요.");
+      st.set(patch);
+      if (patch.worn) toast(swapped ? "바꿔 입은 대로 남겼어요." : "입었음으로 남겼어요.");
       draw();
     };
     const tog = (label, on, fn, cls = "rb") => el("button", { class: cls + (on ? " on" : ""), text: label, onclick: fn, "aria-pressed": on ? "true" : "false" });
-    const verdict = (v) => () => set({ verdict: s.verdict === v ? null : v, tags: [] });
-    const tags = s.verdict === "good" ? GOOD_TAGS : BAD_TAGS;
+    const verdict = (v) => () => set({ verdict: s.verdict === v ? null : v, tags: [], blame: [], memo: "", other: false });
+    const tags = (s.verdict === "good" ? GOOD_TAGS : BAD_TAGS).filter((t) => t !== "주변 반응" || s.worn);
+    const blame = s.blame || [], marking = s.verdict === "bad", other = !!(s.other || s.memo);
+    if (boardEl) {
+      // 벨트·타이 같은 소품은 표시하지 않는다(배우는 것은 겉옷·상의·하의·신발의 짝). 소품이 문제면 ‘기타’에 적는다
+      boardEl.pick = marking ? (id) => (ids.includes(id) ? set({ blame: blame.includes(id) ? blame.filter((x) => x !== id) : [...blame, id].slice(-2) }) : showItem(id)) : null;
+      boardEl.classList.toggle("marking", marking);
+      boardEl.classList.toggle("has-blame", marking && blame.length > 0);
+      for (const node of boardEl.querySelectorAll("[data-id]")) node.classList.toggle("blamed", marking && blame.includes(node.dataset.id));
+    }
+    const piece = (id) => (ITEMS[id] ? `${ITEMS[id].brand} ${ITEMS[id].cat || ITEMS[id].short}` : id);
+    const memo = el("input", { class: "rb-memo", type: "text", maxlength: "80", placeholder: "직접 적기", value: s.memo || "", "aria-label": "이유 직접 적기" });
+    memo.onchange = () => set({ memo: memo.value.trim() });
     const flip = (t) => () => set({ tags: (s.tags || []).includes(t) ? s.tags.filter((x) => x !== t) : [...(s.tags || []), t] });
     root.replaceChildren(...[
       el("div", { class: "rb-row" },
-        canWear ? tog("입었음", s.worn, () => set({ worn: !s.worn })) : null,
+        canWear ? tog(swapped ? "이렇게 입었어요" : "입었음", s.worn, () => set({ worn: !s.worn, tags: (s.tags || []).filter((t) => t !== "주변 반응" || !s.worn) })) : null,
         tog("좋아", s.verdict === "good", verdict("good")),
         tog("별로", s.verdict === "bad", verdict("bad")),
         el("button", { class: "rb rb-more-b", text: "⋯", "aria-label": "더 보기", onclick: () => openSheet("이 코디로", el("div", { class: "menu" },
-          el("button", { text: "내 코디로 담기", onclick: () => { saveLook(lookName(look), look.pieces); closeSheet(); toast("옷장 › My Looks에 담았어요."); } }),
-          el("button", { text: "Claude에게 자세히 묻기 · 문장 복사", onclick: () => { closeSheet(); copy(wornText(look.pieces, lookName(look)) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요."); } }))) })),
+          el("button", { text: "내 코디로 담기", onclick: () => { saveLook(lookName(look), ids); closeSheet(); toast("옷장 › My Looks에 담았어요."); } }),
+          el("button", { text: "Claude에게 자세히 묻기 · 문장 복사", onclick: () => { closeSheet(); copy(wornText(ids, lookName(look)) + (s.verdict ? ` 반응: ${s.verdict === "good" ? "좋아" : "별로"} ${(s.tags || []).join("·")}` : ""), "복사했어요. Claude에게 붙여 넣으세요."); } }))) })),
       s.verdict ? el("div", { class: "rb-tags" }, el("span", { class: "rb-q", text: s.verdict === "good" ? "좋았던 점" : "아쉬운 점" }),
-        tags.map((t) => tog(t, (s.tags || []).includes(t), flip(t), "rtag"))) : null].filter(Boolean));
+        tags.map((t) => tog(t, (s.tags || []).includes(t), flip(t), "rtag")),
+        tog("기타", other, () => set({ other: !other, memo: "" }), "rtag")) : null,
+      s.verdict && other ? memo : null,
+      marking && boardEl ? el("p", { class: "rb-hint", text: blame.length ? `어긋난 옷: ${blame.map(piece).join(", ")}. 다시 누르면 풀려요.`
+        : "어긋난 옷이 있으면 위 그림에서 한두 벌 눌러 주세요. 안 누르면 이 코디만 덜 보여 드려요." }) : null].filter(Boolean));
   };
   draw();
   return root;
 }
 const wxText = () => `${D.weather.sky} ${Math.round(D.weather.low)}~${Math.round(D.weather.high)}°`;
-function lookActions(look) {
-  return reactBar(look, D.day.date, D.day.when === "Today", wxText());
-}
 // 코디 한 판: 옷 다섯 벌을 흰 판 하나에 함께 펼친다(2026-12-17 본인 선택, docs/plan.md Q43).
 // 자리마다 [가운데 x, 위 y, 최대 너비, 최대 높이](%). 사진의 여백은 잘라 내고 옷만 자리에 맞춘다.
 // 코디 판: 오린 옷을 겹쳐 놓고 점선으로 브랜드·이름을 잇는다(docs/plan.md Q43, 본인이 보낸 참고 양식).
@@ -393,22 +421,27 @@ function board(look) {
   const items = find(look.pieces), extras = find(look.extras), wake = look.wake && look.wake.id;
   if (items.some((i) => !i.cut)) {
     const list = withSuits(items);
-    return el("div", { class: "pieces" }, list.map((i, n) => { const b = photo(i); b.onclick = () => zoom(list, n); return b; }));
+    const grid = el("div", { class: "pieces" }, list.map((i, n) => { const b = photo(i); b.dataset.id = i.id;
+      b.onclick = () => (grid.pick ? grid.pick(i.id) : grid.menu && !i.isSuit ? grid.menu(i.id, () => zoom(list, n)) : zoom(list, n)); return b; }));
+    return grid;
   }
   const spots = layout(items, extras), pc = (v) => `${v}%`, ph = (v) => `${(v / BOARD_H) * 100}%`;
-  return el("div", { class: "board" },
+  // 별로를 누른 동안에는 어긋난 옷 표시(reactBar의 pick), 평소에는 보기·바꿔 입기 메뉴(lookCard의 menu)
+  const tap = (id) => () => (root.pick ? root.pick(id) : root.menu ? root.menu(id) : showItem(id));
+  const root = el("div", { class: "board" },
     spots.map((o) => {
       const to = o.x + o.w * (o.floor ? 0.25 : o.side === "l" ? 0.35 : 0.72);  // 점선은 옷 뒤로 숨는다. 바지 다리 사이로 비치지 않게 바깥쪽에서 끝낸다
       return el("i", { class: "lead", style: `top:${ph(o.line)};` + (o.side === "l" ? `left:10px;right:${pc(100 - to)}` : `left:${pc(to)};right:10px`) });
     }),
     spots.map((o) => {
-      const img = el("img", { class: "cut", alt: `${o.p.brand} ${o.p.short}`, "data-k": o.p.cut.k, onclick: () => showItem(o.p.id),
+      const img = el("img", { class: "cut", alt: `${o.p.brand} ${o.p.short}`, "data-k": o.p.cut.k, "data-id": o.p.id, onclick: tap(o.p.id),
         style: `left:${pc(o.x)};top:${ph(o.y)};width:${pc(o.w)};z-index:${o.z}` });
       seen.observe(img);
       return img;
     }),
-    spots.map((o) => el("a", { class: `tagline ${o.side}${o.slim ? " slim" : ""}`, style: `bottom:${ph(BOARD_H - o.line)}`, onclick: () => showItem(o.p.id) },
+    spots.map((o) => el("a", { class: `tagline ${o.side}${o.slim ? " slim" : ""}`, style: `bottom:${ph(BOARD_H - o.line)}`, "data-id": o.p.id, onclick: tap(o.p.id) },
       el("b", { text: o.p.brand }), el("span", { text: o.p.short }), o.p.id === wake ? el("em", { text: look.wake.tag || "Wake" }) : null)));
+  return root;
 }
 // 무드 이름을 크게, 색 조합은 작게(docs/plan.md Q47)
 const lookName = (look) => (look.mood ? `${look.mood} · ${look.title}` : look.title);
@@ -425,8 +458,42 @@ function lookHow(look) {
   return el("div", { class: "how" }, look.method ? el("p", { class: "way", text: look.method }) : null,
     el("dl", {}, look.how.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])));
 }
-function lookCard(look) {
-  return el("div", { class: "look" }, lookHead(look), board(look), lookHow(look), look.note ? el("p", { class: "note", text: look.note }) : null, lookActions(look));
+// 코디 그림의 옷을 눌렀을 때: 보기, 다른 옷으로 바꿔 입기(Q51). 소품은 바로 연다
+function pieceMenu(look, st, id, view, redraw, past) {
+  const s = st.get(), swap = s.swap || {}, item = ITEMS[id];
+  const orig = look.pieces.find((p) => (swap[p] || p) === id);
+  const open = () => (view ? view() : showItem(id));
+  if (!orig || !item) return open();
+  const change = (to) => { const next = { ...swap }; if (to === orig) delete next[orig]; else next[orig] = to; st.set({ swap: next }); closeSheet(); redraw(); };
+  const pick = () => {
+    const worn = st.actual(s);
+    const list = D.items.filter((i) => i.slot === item.slot && i.status === "보유" && !i.twin && i.id !== id && (i.id === orig || !worn.includes(i.id)))
+      .sort((a, b) => (b.id === orig) - (a.id === orig) || FAM_ORDER.indexOf(a.fam) - FAM_ORDER.indexOf(b.fam) || a.L - b.L);
+    openSheet(`${SLOT_KO[item.slot]} 바꾸기`, [
+      el("p", { class: "small", style: "margin-top:12px", text: past ? "실제로 입은 옷을 골라 주세요. 그림이 바뀌고 ‘이렇게 입었어요’를 누르면 그 조합으로 기록돼요." : "바꿔 볼 옷을 골라 주세요. 그림이 그 옷으로 바뀌어요." }),
+      el("div", { class: "pick-grid" }, list.map((i) => cell(i, () => change(i.id)))),
+    ]);
+  };
+  openSheet(`${item.brand} ${item.cat || item.short}`, el("div", { class: "menu" },
+    el("button", { text: "이 옷 보기", onclick: () => { closeSheet(); open(); } }),
+    el("button", { text: past ? "다른 옷으로 바꿔 입었어요" : "다른 옷으로 바꿔 보기", onclick: pick }),
+    orig !== id && ITEMS[orig] ? el("button", { text: `추천대로 되돌리기 · ${ITEMS[orig].brand} ${ITEMS[orig].cat || ""}`, onclick: () => change(orig) }) : null));
+}
+// 코디 카드. 바꿔 입은 옷이 있으면 그 조합으로 그리고, 추천 설명 대신 무엇을 바꿨는지 적는다
+function lookCard(look, day = D.day.date, canWear = D.day.when === "Today", wx = wxText()) {
+  const st = reactState(look, day, wx), card = el("div", { class: "look" });
+  const name = (id) => (ITEMS[id] ? `${ITEMS[id].brand} ${ITEMS[id].cat || ITEMS[id].short}` : id);
+  const draw = () => {
+    const s = st.get(), ids = st.actual(s), swapped = st.swapped(s);
+    const pieces = board({ ...look, pieces: ids });
+    pieces.menu = (id, view) => pieceMenu(look, st, id, view, draw, canWear);
+    card.replaceChildren(...[lookHead(look), pieces,
+      swapped ? el("p", { class: "note swapped", text: (canWear ? "바꿔 입음 · " : "바꿔 봄 · ") + look.pieces.filter((id, k) => id !== ids[k]).map((id) => `${name(id)} → ${name(s.swap[id])}`).join(", ") }) : lookHow(look),
+      !swapped && look.note ? el("p", { class: "note", text: look.note }) : null,
+      reactBar(look, day, canWear, wx, pieces, st)].filter(Boolean));
+  };
+  draw();
+  return card;
 }
 // 나머지 무드: 이름을 누르면 그 무드의 코디 한 벌이 열린다
 function moreMoods() {
@@ -464,9 +531,11 @@ function today() {
   const fresh = D.newin.picks.filter((p) => p.img);
   return [
     cover(),
-    D.looks[0] ? el("section", {}, sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), D.looks.map(lookCard)) : null,
-    moreMoods(),
     earlierSection(),
+    D.looks[0] ? el("section", {}, sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), D.looks.map((look) => lookCard(look)),
+      el("p", { class: "cap2 after", text: D.day.when === "Today" ? "한두 벌을 다르게 입었다면 그림에서 그 옷을 눌러 바꿔 주세요. 바꾼 조합으로 기록하고 다음 추천에 반영해요."
+        : "그림에서 옷을 누르면 다른 옷으로 바꿔 볼 수 있어요." })) : null,
+    moreMoods(),
     fresh.length ? el("section", {}, sec("New In", "볼 만한 신상품", String(D.newin.picks.length)),
       el("div", { class: "newstrip" }, fresh.slice(0, 3).map((p) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" },
         (() => { const box = el("div", { class: "ph" }); if (p.img) { const img = el("img", { alt: p.name, loading: "lazy", referrerpolicy: "no-referrer", src: p.img }); img.onload = () => img.classList.add("on"); box.append(img); } return box; })(),
@@ -475,18 +544,20 @@ function today() {
     colophon(),
   ];
 }
-// 저녁(내일 코디가 뜬 뒤)에도 오늘 아침에 본 코디에 ‘입었음’을 남길 수 있게
+// 자기 전(내일 코디가 뜬 뒤) 맨 위에서 묻는다: 오늘 아침 코디 가운데 입은 것을 고르고, 다르게 입은 옷은 바꾼다(Q51)
 function earlierSection() {
   const e = D.earlier;
   if (!e || !e.looks || !e.looks.length) return null;
-  return el("section", {}, sec("Worn Today?", `오늘(${e.label}) 아침 코디`),
-    e.looks.map((look) => {
-      const items = withSuits(look.pieces.map((id) => ITEMS[id]).filter(Boolean));
-      return el("div", { class: "alt-look" },
-        el("h3", {}, el("span", { class: "no", text: `Look 0${look.n}` }), lookName(look)),
-        el("div", { class: "row4 n" + items.length }, items.map((i) => { const b = photo(i); b.onclick = () => openItem(i); return b; })),
-        reactBar(look, e.date, true, e.wx || ""));
-    }));
+  const row = el("div", { class: "moods" }), box = el("div", {});
+  const worn = (look) => !!reactState(look, e.date, e.wx || "").get().worn;
+  const draw = (open) => {
+    row.replaceChildren(...e.looks.map((l) => el("button", { class: l === open ? "on" : "", text: (worn(l) ? "✓ " : "") + (l.mood || l.title), "aria-pressed": l === open ? "true" : "false",
+      onclick: () => draw(l === open ? null : l) })));
+    box.replaceChildren(...(open ? [lookCard(open, e.date, true, e.wx || ""),
+      el("p", { class: "cap2 after", text: "다르게 입은 옷은 그림에서 눌러 바꾼 뒤 ‘이렇게 입었어요’를 눌러 주세요." })] : []));
+  };
+  draw(null);
+  return el("section", {}, sec("Worn Today?", `오늘(${e.label})은 이렇게 입으셨나요?`), row, box);
 }
 function colophon() {
   return el("p", { class: "colophon" }, `${D.built} 갱신 · 날씨 ${D.weather.source} · 화면 ${BUILD}`, el("br"), connLine());

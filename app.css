@@ -394,6 +394,15 @@ button { font: inherit; color: inherit; }
 .rb-q { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--sub); margin-right: 2px; }
 .rtag { border: 1px solid var(--line); background: transparent; color: var(--sub); padding: 4px 10px; font-size: 12px; cursor: pointer; border-radius: 0; }
 .rtag.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.rb-memo { display: block; width: 100%; box-sizing: border-box; margin-top: 9px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); font: 13px var(--serif-ko); }
+.rb-memo:focus { outline: 0; border-color: var(--ink); }
+.note.swapped { border-left: 2px solid var(--ink); padding-left: 10px; }
+.rb-hint { font-size: 12px; line-height: 1.6; color: var(--sub); margin: 9px 0 0; }
+/* 별로를 누른 동안: 어긋난 옷으로 표시한 것만 진하게 */
+.board.has-blame .cut.on:not(.blamed) { opacity: .28; }
+.board.has-blame .tagline:not(.blamed) { opacity: .35; }
+.board .tagline.blamed b { text-decoration: line-through; }
+.pieces.has-blame [data-id]:not(.blamed) { opacity: .35; }
 .rb-more { display: flex; gap: 18px; margin-top: 11px; font-size: 12px; }
 .rb-more a { color: var(--sub); border-bottom: 1px solid var(--line); cursor: pointer; text-decoration: none; padding-bottom: 1px; }
 
