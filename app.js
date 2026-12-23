@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231245";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231259";  // 갱신 때 판 번호로 바뀐다
 const GOOD_TAGS = ["색 조합", "비율", "소재감", "신발", "포인트"];
 const BAD_TAGS = ["색 조합", "비율", "두께", "신발", "너무 무난"];
 const SLOTS = [["outer", "아우터"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]];
@@ -576,7 +576,8 @@ function dotStrip(dots, axis, ref, unit) {
     el("div", { class: "axis", "aria-hidden": "true" }, ticks)];
 }
 function meView() {
-  const m = D.taste.me, b = m.body, f = m.fit, c = m.colour, n = (v) => String(v).replace(/\.0$/, "");
+  const m = D.taste.me, b = m.body, sh = m.shape, f = m.fit, c = m.colour, n = (v) => String(v).replace(/\.0$/, "");
+  const two = (a) => a.map((line, k) => [k ? el("br") : null, line]).flat();
   const fitRow = (s, axis, ref, small) => el("div", { class: "fitrow" },
     el("div", { class: "fit-h" }, el("h4", { text: s.label }), el("span", { text: `잘 맞는 옷 ${s.n}벌` })),
     el("p", { class: "fit-n" }, el("b", { text: s.lo === s.hi ? n(s.lo) : `${n(s.lo)}~${n(s.hi)}` }), el("small", { text: small })),
@@ -590,6 +591,15 @@ function meView() {
       el("div", { class: "tiles" }, b.tiles.map((t) => el("div", {}, el("span", { text: t.k }), el("b", { text: t.v })))),
       el("p", { class: "cap2 after", text: `${b.asof.replaceAll("-", ".")} · ${b.source} 단위는 cm예요.` }),
       el("p", { class: "cap2", text: "아직 없는 치수: " + b.missing.join(", ") })),
+    el("section", { class: "diag" }, sec("Shape", "체형 분석"),
+      el("h1", {}, two(sh.title)),
+      el("p", { class: "note", text: sh.text }),
+      four(sh.rows),
+      sub(sh.proof_title),
+      el("ul", { class: "me-list" }, sh.proof.map((line) => el("li", { text: line }))),
+      sub(sh.tips_title),
+      four(sh.tips),
+      el("p", { class: "cap2 after", text: sh.source })),
     el("section", {}, sec("Fit", "옷을 살 때 기준"),
       el("p", { class: "lede", text: f.lede }),
       f.rows.map((s) => fitRow(s, f.axis, f.half, `가운데 ${n(s.mid)} · 가슴둘레 ${n(f.chest)}보다 ${plus(s.ease[0])}~${plus(s.ease[1])}`)),
@@ -599,7 +609,7 @@ function meView() {
         el("p", { class: "rd", text: `길이를 맞춘 슬랙스 ${f.pants.inseam[2]}벌의 인심은 ${n(f.pants.inseam[0])}~${n(f.pants.inseam[1])}이고, 내 안기장은 ${n(f.pants.leg)}예요.` }),
         el("p", { class: "cap2 after", text: f.pants.note })] : null),
     el("section", { class: "diag" }, sec("Colour", "퍼스널 컬러"),
-      el("h1", {}, c.title.map((line, k) => [k ? el("br") : null, line]).flat()),
+      el("h1", {}, two(c.title)),
       el("p", { class: "note", text: c.text }),
       c.groups.map((g) => el("div", { class: "chipg" }, el("p", {}, g.name, el("span", { text: g.mark })),
         el("div", { class: "swatches", role: "img", "aria-label": `${g.name} 견본 ${g.chips.length}칸` }, g.chips.map((hex) => el("i", { style: `background:${hex}` }))))),
