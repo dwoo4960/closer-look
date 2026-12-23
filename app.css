@@ -243,6 +243,31 @@ button { font: inherit; color: inherit; }
 .nb { display: grid; grid-template-columns: 104px 1fr; gap: 16px; margin-top: 4px; align-items: start; }
 .nb .ph { aspect-ratio: 4 / 5; cursor: pointer; }
 .nb h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 17px; line-height: 1.4; margin: 2px 0 4px; }
+/* 취향 탭 ‘내 몸과 색’: 치수 칸, 점 띠, 색 견본 */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 14px; border-top: 1px solid var(--line); margin-top: 20px; }
+.tiles div { padding: 11px 0 9px; border-bottom: 1px solid var(--line); }
+.tiles span { display: block; font-size: 11.5px; color: var(--sub); }
+.tiles b { font-family: var(--serif-en); font-weight: 400; font-size: 31px; line-height: 1.15; }
+.fitrow { padding: 15px 0 8px; border-bottom: 1px solid var(--line); }
+.fit-h { display: flex; justify-content: space-between; align-items: baseline; }
+.fit-h h4 { font-family: var(--serif-ko); font-weight: 500; font-size: 15px; margin: 0; }
+.fit-h span { font-size: 11.5px; color: var(--sub); }
+.fit-n { margin: 1px 0 6px; }
+.fit-n b { font-family: var(--serif-en); font-weight: 400; font-size: 27px; line-height: 1.2; }
+.fit-n small { font-size: 11.5px; color: var(--sub); margin-left: 9px; }
+.strip { position: relative; margin: 0 8px; border-bottom: 1px solid var(--line); }
+.strip .ref { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--sub); }
+.strip .dot { position: absolute; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--ink); box-shadow: 0 0 0 2px var(--paper); cursor: pointer; }
+.strip .dot::after { content: ""; position: absolute; inset: -8px; }
+.axis { position: relative; height: 16px; margin: 3px 8px 0; font-family: var(--mono); font-size: 9.5px; color: var(--sub); }
+.axis span { position: absolute; transform: translateX(-50%); }
+.chipg { margin-top: 18px; }
+.chipg p { display: flex; justify-content: space-between; font-size: 12px; margin: 0 0 5px; }
+.chipg p span { color: var(--sub); letter-spacing: .1em; }
+.swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+.swatches i { aspect-ratio: 1; box-shadow: inset 0 0 0 1px rgba(21, 21, 21, .1); }
+.me-pal { margin-top: 4px; }
 .four { margin: 14px 0 0; border-top: 1px solid var(--line); }
 .four div { display: grid; grid-template-columns: 74px 1fr; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .four dt { font-size: 12px; color: var(--sub); padding-top: 2px; }
