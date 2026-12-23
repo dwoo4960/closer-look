@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612240018";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612240248";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
@@ -778,6 +778,7 @@ function profileView() {
       bodyFigure(b.tiles),
       el("p", { class: "cap2 after", text: `${b.asof.replaceAll("-", ".")} · ${b.source} 단위는 cm예요. 그림은 어디를 잰 값인지 보여 주는 도식이에요.` }),
       el("p", { class: "cap2", text: "아직 없는 치수: " + b.missing.join(", ") }),
+      b.inbody ? [sub(b.inbody.title), points(b.inbody.rows), el("p", { class: "cap2 after", text: b.inbody.source })] : null,
       b.alert ? el("p", { class: "rd me-alert", text: b.alert }) : null,
       b.history.length ? [sub("변화 기록"), el("dl", { class: "four" }, b.history.map((h) => el("div", {}, el("dt", { text: h.k }),
         el("dd", { text: h.rows.map(([day, v]) => `${day.replaceAll("-", ".")} ${v}${h.unit}`).join(" → ") }))))]
