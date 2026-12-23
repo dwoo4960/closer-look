@@ -13,7 +13,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231439";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231506";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
@@ -625,10 +625,10 @@ function tastePhoto(id) {
 }
 const tastePics = (ids) => el("div", { class: "pieces" }, ids.map((id) => el("div", {}, tastePhoto(id),
   el("div", { class: "cap" }, el("div", { class: "brand", text: anyItem(id).brand })))));
-// 취향 탭 안의 두 화면: 취향 / 내 몸과 색
-function tasteSeg(on) {
+// 프로필 탭 안의 세 화면: 몸 / 사이즈 / 색
+function profileSeg(on) {
   const link = (h, t) => el("a", { href: h, class: on === h ? "on" : "" }, t);
-  return el("nav", { class: "seg" }, link("#taste", "취향"), link("#taste/me", "내 몸과 색"));
+  return el("nav", { class: "seg" }, link("#profile", "몸"), link("#profile/size", "사이즈"), link("#profile/colour", "색"));
 }
 const palBar = (label, g) => [el("p", {}, label, el("span", { text: `${g.n}벌` })),
   el("div", { class: "palette", role: "img", "aria-label": g.colors.map((c) => `${c.ko} ${c.n}벌`).join(", ") },
@@ -650,57 +650,159 @@ function dotStrip(dots, axis, ref, unit) {
     ref != null ? el("i", { class: "ref", style: `left:${pos(ref)}` }) : null, marks),
     el("div", { class: "axis", "aria-hidden": "true" }, ticks)];
 }
-function meView() {
-  const m = D.taste.me, b = m.body, sh = m.shape, f = m.fit, c = m.colour, n = (v) => String(v).replace(/\.0$/, "");
-  const two = (a) => a.map((line, k) => [k ? el("br") : null, line]).flat();
-  const fitRow = (s, axis, ref, small) => el("div", { class: "fitrow" },
-    el("div", { class: "fit-h" }, el("h4", { text: s.label }), el("span", { text: `잘 맞는 옷 ${s.n}벌` })),
-    el("p", { class: "fit-n" }, el("b", { text: s.lo === s.hi ? n(s.lo) : `${n(s.lo)}~${n(s.hi)}` }), el("small", { text: small })),
-    dotStrip(s.dots, axis, ref, ref != null ? "가슴 단면" : "허리 단면"));
-  const plus = (v) => (v > 0 ? "+" : "") + n(v);
-  return [tasteSeg("#taste/me"),
+function svg(tag, attrs = {}, ...kids) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) node.setAttribute(k, v);
+  for (const kid of kids.flat()) if (kid != null) node.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return node;
+}
+// 치수 도식: 실제 몸 모양이 아니라 어디를 잰 값인지 보여 주는 표준 도식. 굵은 선이 잰 자리다.
+const FIGURE = {
+  body: "M162,62 L126,74 L116,150 L108,228 L120,230 L130,152 L138,98 L140,168 L134,214 L140,300 L146,384 L160,384 L170,232 "
+    + "L180,384 L194,384 L200,300 L206,214 L200,168 L202,98 L210,152 L220,230 L232,228 L224,150 L214,74 L178,62 M163,62 L163,53 M177,62 L177,53",
+  // 부위: [잰 자리(선), 점선인지, 이름표를 둘 쪽, 이름표 높이]
+  marks: {
+    "화장": ["M170,58 L122,70 L112,150 L104,228", true, "l", 62],
+    "가슴둘레": ["M138,104 L202,104", false, "l", 104],
+    "배둘레": ["M140,160 L200,160", false, "l", 160],
+    "힙둘레": ["M134,212 L206,212", false, "l", 212],
+    "아웃심": ["M132,168 L126,214 L132,300 L138,384", false, "l", 300],
+    "목둘레": ["M161,57 L179,57", false, "r", 38],
+    "어깨너비": ["M127,80 L213,80", false, "r", 84],
+    "소매기장": ["M222,72 L232,150 L240,226", false, "r", 150],
+    "안기장": ["M176,238 L185,384", false, "r", 300],
+  },
+};
+function bodyFigure(tiles) {
+  const drawn = tiles.filter((t) => FIGURE.marks[t.k]);
+  const parts = drawn.flatMap((t) => {
+    const [d, dash, side, y] = FIGURE.marks[t.k], left = side === "l";
+    const at = d.match(/(-?[\d.]+),(-?[\d.]+)/g).map((pair) => pair.split(",").map(Number));
+    // 이음선: 잰 선이 이름표 높이를 지나면 그 자리로 곧게, 아니면 이름표 쪽 끝으로
+    let end = at.reduce((a, b) => (left ? b[0] < a[0] : b[0] > a[0]) ? b : a);
+    for (let k = 1; k < at.length; k++) {
+      const [x1, y1] = at[k - 1], [x2, y2] = at[k];
+      if (y1 !== y2 && (y - y1) * (y - y2) <= 0) end = [x1 + ((x2 - x1) * (y - y1)) / (y2 - y1), y];
+    }
+    return [svg("path", { d, class: "mk" + (dash ? " dash" : "") }),
+      svg("path", { d: `M${left ? 70 : 270},${y} L${end[0].toFixed(1)},${end[1]}`, class: "ld" }),
+      svg("text", { x: left ? 6 : 334, y: y - 5, class: "k", "text-anchor": left ? "start" : "end" }, t.k),
+      svg("text", { x: left ? 6 : 334, y: y + 17, class: "n", "text-anchor": left ? "start" : "end" }, t.v)];
+  });
+  return el("div", { class: "figure" }, svg("svg", { viewBox: "0 0 340 400", role: "img",
+    "aria-label": "신체 치수 도식. " + tiles.map((t) => `${t.k} ${t.v}`).join(", ") },
+    svg("circle", { cx: 170, cy: 36, r: 17, class: "out" }), svg("path", { d: FIGURE.body, class: "out" }), parts),
+    tiles.length > drawn.length ? el("p", { class: "cap2", text: tiles.filter((t) => !FIGURE.marks[t.k]).map((t) => `${t.k} ${t.v}`).join(" · ") }) : null);
+}
+const meNum = (v) => String(v).replace(/\.0$/, "");
+const twoLines = (a) => a.map((line, k) => [k ? el("br") : null, line]).flat();
+// 원칙 하나: 무엇을 위한 것인지, 원칙, 내 옷으로 만든 예시 한 벌
+const fixRow = (r, k) => el("article", { class: "stage fix" },
+  el("div", { class: "lab", text: r.aim ? `${k + 1} · ${r.aim}` : String(k + 1) }), el("h3", { text: r.title }),
+  el("p", { class: "rd", text: r.text }), lookRow(r.look),
+  r.line ? el("p", { class: "cap2 after", text: "이 예시: " + r.line }) : null);
+
+function profileView() {
+  const m = D.taste.me, b = m.body, sh = m.shape, pt = m.points, fx = m.fixes;
+  const points = (rows) => el("dl", { class: "four pts" }, rows.map(([k, v, src]) =>
+    el("div", {}, el("dt", { text: k }), el("dd", {}, v, el("small", { text: src })))));
+  return [profileSeg("#profile"),
     el("section", { class: "diag" }, sec("Body", "내 몸"),
       el("h1", { text: `${b.height}cm, ${b.weight}kg.` }),
       el("p", { class: "note", text: b.note }),
       el("p", { class: "cap2 after", text: b.note_from }),
-      el("div", { class: "tiles" }, b.tiles.map((t) => el("div", {}, el("span", { text: t.k }), el("b", { text: t.v })))),
-      el("p", { class: "cap2 after", text: `${b.asof.replaceAll("-", ".")} · ${b.source} 단위는 cm예요.` }),
-      el("p", { class: "cap2", text: "아직 없는 치수: " + b.missing.join(", ") })),
-    el("section", { class: "diag" }, sec("Shape", "체형 분석"),
-      el("h1", {}, two(sh.title)),
+      bodyFigure(b.tiles),
+      el("p", { class: "cap2 after", text: `${b.asof.replaceAll("-", ".")} · ${b.source} 단위는 cm예요. 그림은 어디를 잰 값인지 보여 주는 도식이에요.` }),
+      el("p", { class: "cap2", text: "아직 없는 치수: " + b.missing.join(", ") }),
+      b.alert ? el("p", { class: "rd me-alert", text: b.alert }) : null,
+      b.history.length ? [sub("변화 기록"), el("dl", { class: "four" }, b.history.map((h) => el("div", {}, el("dt", { text: h.k }),
+        el("dd", { text: h.rows.map(([day, v]) => `${day.replaceAll("-", ".")} ${v}${h.unit}`).join(" → ") }))))]
+        : el("p", { class: "cap2", text: b.history_note })),
+    el("section", { class: "diag" }, sec("Shape", "장점과 단점"),
+      el("h1", {}, twoLines(sh.title)),
       el("p", { class: "note", text: sh.text }),
+      sub(pt.good_title), points(pt.good),
+      sub(pt.care_title), points(pt.care)),
+    el("section", {}, sec("Balance", "보완하는 법"),
+      el("p", { class: "lede", text: fx.text }),
+      fx.rows.map(fixRow)),
+    el("section", { class: "diag" }, sec("Reading", "숫자로 본 체형"),
       four(sh.rows),
       sub(sh.proof_title),
       el("ul", { class: "me-list" }, sh.proof.map((line) => el("li", { text: line }))),
       sub(sh.tips_title),
       four(sh.tips),
-      el("p", { class: "cap2 after", text: sh.source })),
-    el("section", {}, sec("Fit", "옷을 살 때 기준"),
+      el("p", { class: "cap2 after", text: sh.source }))];
+}
+function sizeView() {
+  const m = D.taste.me, s = m.sizes, f = m.fit, n = meNum;
+  const fitRow = (r, axis, ref, small) => el("div", { class: "fitrow" },
+    el("div", { class: "fit-h" }, el("h4", { text: r.label }), el("span", { text: `잘 맞는 옷 ${r.n}벌` })),
+    el("p", { class: "fit-n" }, el("b", { text: r.lo === r.hi ? n(r.lo) : `${n(r.lo)}~${n(r.hi)}` }), el("small", { text: small })),
+    dotStrip(r.dots, axis, ref, ref != null ? "가슴 단면" : "허리 단면"));
+  const plus = (v) => (v > 0 ? "+" : "") + n(v);
+  const open = (b) => openSheet(b.brand, el("div", { class: "pick-grid" }, b.ids.map((id) => ITEMS[id]).filter(Boolean).map((i) => cell(i))));
+  return [profileSeg("#profile/size"),
+    s ? el("section", {}, sec("Sizes", "브랜드별 내 사이즈"),
+      el("p", { class: "lede", text: s.lede }),
+      el("p", { class: "cap2 legend", text: s.legend }),
+      el("div", { class: "brands" }, s.brands.map((b) => el("button", { class: "brow", type: "button", onclick: () => open(b) },
+        el("span", { class: "brow-h" }, el("b", { text: b.brand }), el("i", { text: `${b.n}개` })),
+        b.rows.map(([slot, sizes]) => el("span", { class: "brow-l" }, el("em", { text: slot }),
+          el("span", {}, sizes.map(([size, marks]) => el("span", { class: "sz" }, size, el("i", { text: marks }))))))))),
+      el("details", { class: "fold" }, el("summary", { text: `한 개뿐인 브랜드 ${s.singles.length}곳` }),
+        el("div", { class: "singles" }, s.singles.map((x) => el("button", { type: "button", onclick: () => ITEMS[x.id] && showItem(x.id) },
+          el("b", { text: x.brand }), el("span", {}, `${x.slot} ${x.size}`, el("i", { text: x.mark })))))),
+      el("p", { class: "cap2 after", text: s.caption })) : null,
+    el("section", {}, sec("Fit", "잘 맞는 옷의 실측"),
       el("p", { class: "lede", text: f.lede }),
-      f.rows.map((s) => fitRow(s, f.axis, f.half, `가운데 ${n(s.mid)} · 가슴둘레 ${n(f.chest)}보다 ${plus(s.ease[0])}~${plus(s.ease[1])}`)),
+      f.rows.map((r) => fitRow(r, f.axis, f.half, `가운데 ${n(r.mid)} · 가슴둘레 ${n(f.chest)}보다 ${plus(r.ease[0])}~${plus(r.ease[1])}`)),
       el("p", { class: "cap2 after", text: f.caption }),
       f.pants ? [
         fitRow(f.pants, f.pants.axis.concat(1), null, `허리 단면 · 가운데 ${n(f.pants.mid)}`),
         el("p", { class: "rd", text: `길이를 맞춘 슬랙스 ${f.pants.inseam[2]}벌의 인심은 ${n(f.pants.inseam[0])}~${n(f.pants.inseam[1])}이고, 내 안기장은 ${n(f.pants.leg)}예요.` }),
-        el("p", { class: "cap2 after", text: f.pants.note })] : null),
+        el("p", { class: "cap2 after", text: f.pants.note })] : null)];
+}
+function colourView() {
+  const c = D.taste.me.colour, t = c.tone;
+  const thumbs = (ids) => el("div", { class: "row6" }, ids.map((id) => ITEMS[id]).filter(Boolean).map((i) => {
+    const box = photo(i); box.onclick = () => showItem(i.id); return box; }));
+  const have = (w) => (w.ids.length ? `겉옷·상의 ${w.ids.length}벌` : t.wish_none) + (w.acc ? ` · 소품 ${w.acc}개` : "");
+  return [profileSeg("#profile/colour"),
     el("section", { class: "diag" }, sec("Colour", "퍼스널 컬러"),
-      el("h1", {}, two(c.title)),
+      el("h1", {}, twoLines(c.title)),
       el("p", { class: "note", text: c.text }),
       c.groups.map((g) => el("div", { class: "chipg" }, el("p", {}, g.name, el("span", { text: g.mark })),
         el("div", { class: "swatches", role: "img", "aria-label": `${g.name} 견본 ${g.chips.length}칸` }, g.chips.map((hex) => el("i", { style: `background:${hex}` }))))),
       el("p", { class: "cap2 after", text: c.chips_note }),
       four(c.rows),
-      sub("진단과 내 옷장"),
+      el("p", { class: "cap2 after", text: c.source })),
+    t ? el("section", {}, sec("Tone", "내 옷에 대어 보면"),
+      el("p", { class: "lede", text: t.lede }),
+      t.groups.map((g) => el("div", { class: "tone" },
+        el("div", { class: "fit-h" }, el("h4", { text: g.label }), el("span", { text: `${g.n}벌` })),
+        el("p", { class: "cap2", text: g.text }),
+        g.n ? el("div", { class: "palette", role: "img", "aria-label": g.colors.map((x) => `${x.ko} ${x.n}벌`).join(", ") },
+          g.colors.map((x) => el("span", { style: `flex:${x.n};background:${x.hex}`, title: `${x.ko} ${x.n}벌` }))) : null,
+        g.ids.length ? thumbs(g.ids) : null,
+        g.key === "far" && t.far_note ? el("p", { class: "rd", text: t.far_note }) : null)),
+      el("p", { class: "cap2 after", text: t.note })) : null,
+    t ? el("section", {}, sec("Missing", t.wish_title),
+      el("div", { class: "wish" }, t.wish.map((w) => el("button", { type: "button", disabled: !w.ids.length,
+        onclick: () => w.ids.length && (w.ids.length === 1 ? showItem(w.ids[0]) : openSheet(w.name, el("div", { class: "pick-grid" }, w.ids.map((id) => cell(ITEMS[id]))))) },
+        el("i", { style: `background:${w.chip}` }), el("b", { text: w.name }), el("span", { text: have(w) })))),
+      el("p", { class: "cap2 after", text: t.wish_note })) : null,
+    t ? el("section", {}, sec("Wear", t.wear_title), t.wear.map(fixRow)) : null,
+    el("section", {}, sec("Closet", "진단과 내 옷장"),
       el("div", { class: "pal me-pal" }, palBar("최근 1년에 산 옷", D.taste.recent)),
-      el("p", { class: "rd", text: c.closet }),
-      el("p", { class: "cap2 after", text: c.source }))];
+      el("p", { class: "rd", text: c.closet }))];
 }
 function tasteView() {
   const t = D.taste, h = t.hits, s = t.style, colors = palBar;
   const body = (n) => four(n.lines);
   const lines = (a) => a.map((line, k) => [k ? el("br") : null, line]).flat();
   const [first, ...rest] = t.notes;
-  return [tasteSeg("#taste"),
+  return [
     el("section", { class: "diag style" }, sec("Style", "내가 추구하는 스타일"),
       el("h1", {}, lines(s.title)),
       el("p", { class: "note", text: s.text }),
@@ -1067,9 +1169,9 @@ function showItem(id) {
 }
 
 // ── 길 찾기 ─────────────────────────────────────────────────────────────
-const VIEWS = { today, reads: readsView, taste: tasteView, "taste/me": meView, closet: closetView,
+const VIEWS = { today, reads: readsView, taste: tasteView, profile: profileView, "profile/size": sizeView, "profile/colour": colourView, closet: closetView,
   "closet/gaps": gapsView, "closet/looks": wornView, "closet/cards": cardsView, buy: buyView, "buy/new": newView };
-const MOVED = { new: "buy/new", "closet/taste": "taste" };  // 2026-12-17에 자리를 옮긴 화면
+const MOVED = { new: "buy/new", "closet/taste": "taste", "taste/me": "profile" };  // 자리를 옮긴 화면(2026-12-17, 2026-12-23)
 function route() {
   let hash = location.hash.slice(1) || "today";
   if (MOVED[hash]) history.replaceState(null, "", "#" + (hash = MOVED[hash]));

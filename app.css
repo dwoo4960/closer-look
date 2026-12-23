@@ -278,6 +278,55 @@ button { font: inherit; color: inherit; }
 .swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
 .swatches i { aspect-ratio: 1; box-shadow: inset 0 0 0 1px rgba(21, 21, 21, .1); }
 .me-pal { margin-top: 4px; }
+/* 프로필: 치수 도식 */
+.figure { margin: 18px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0 6px; }
+.figure svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; }
+.figure .out { fill: none; stroke: var(--sub); stroke-width: 1; stroke-linejoin: round; opacity: .6; }
+.figure .mk { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.figure .mk.dash { stroke-dasharray: 1 4; }
+.figure .ld { fill: none; stroke: var(--sub); stroke-width: .6; opacity: .6; }
+.figure .k { font-family: var(--sans); font-size: 10.5px; fill: var(--sub); }
+.figure .n { font-family: var(--serif-en); font-size: 22px; fill: var(--ink); }
+.me-alert { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--ink); }
+/* 프로필: 장점과 단점, 보완하는 법 */
+.pts dd small { display: block; font-family: var(--sans); font-size: 10.5px; color: var(--sub); margin-top: 3px; }
+.fix .lab { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--sub); }
+.fix h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 18px; line-height: 1.45; margin: 2px 0 4px; }
+.fix .row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; }
+.fix .row4.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fix .row4.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.fix .row4 .ph { aspect-ratio: 4 / 5; cursor: pointer; }
+/* 프로필: 브랜드별 사이즈 */
+.legend { margin-top: 6px; letter-spacing: .02em; }
+.brands { border-top: 1px solid var(--line); }
+.brow { display: block; width: 100%; padding: 12px 0 11px; border: 0; border-bottom: 1px solid var(--line); background: none;
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.brow-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.brow-h b { font-family: var(--serif-en); font-weight: 400; font-size: 19px; line-height: 1.2; }
+.brow-h i { font-style: normal; font-size: 11.5px; color: var(--sub); }
+.brow-l { display: grid; grid-template-columns: 44px 1fr; align-items: baseline; padding: 2px 0; }
+.brow-l em { font-style: normal; font-size: 11.5px; color: var(--sub); }
+.brow-l > span { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.sz { font-size: 14px; white-space: nowrap; }
+.sz i, .singles i { font-style: normal; font-size: 9.5px; letter-spacing: .12em; margin-left: 5px; vertical-align: 1px; }
+.singles button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; padding: 8px 0; border: 0;
+  border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.singles b { font-weight: 400; }
+.singles span { color: var(--sub); white-space: nowrap; }
+/* 프로필: 맞는 톤 */
+.tone { padding: 15px 0 12px; border-bottom: 1px solid var(--line); }
+.tone .cap2 { margin: 2px 0 8px; }
+.tone .palette { height: 22px; margin: 0; }
+.tone .rd { margin-top: 10px; }
+.row6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+.row6 .ph { aspect-ratio: 4 / 5; cursor: pointer; }
+.wish { border-top: 1px solid var(--line); }
+.wish button { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 10px 0; border: 0;
+  border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.wish button:disabled { cursor: default; opacity: 1; }
+.wish i { width: 26px; height: 26px; box-shadow: inset 0 0 0 1px rgba(21, 21, 21, .1); }
+.wish b { font-family: var(--serif-ko); font-weight: 500; font-size: 14.5px; }
+.wish span { font-size: 11.5px; color: var(--sub); }
 .me-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .me-list li { font-family: var(--serif-ko); font-size: 14px; line-height: 1.75; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .diag .sub + .four, .sub + .me-list { margin-top: 0; border-top: 0; }
@@ -378,7 +427,7 @@ button { font: inherit; color: inherit; }
   padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
 }
 .tabs nav { display: flex; justify-content: space-between; width: 100%; max-width: 480px; padding: 0 20px; }
-.tabs a { text-decoration: none; font-size: 12.5px; color: var(--sub); padding: 4px 0; letter-spacing: .02em; }
+.tabs a { text-decoration: none; font-size: 12.5px; color: var(--sub); padding: 4px 0; letter-spacing: .02em; white-space: nowrap; }
 .tabs a.on { color: var(--ink); font-weight: 600; border-bottom: 1px solid var(--ink); }
 
 /* 반응 버튼(입었음·좋아·별로)과 이유 */
