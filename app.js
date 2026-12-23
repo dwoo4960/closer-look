@@ -13,7 +13,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231506";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231530";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
@@ -248,6 +248,8 @@ function cover() {
       el("span", { class: "when", text: D.day.ko })),
     look ? el("h1", {}, look.head[0], el("br"), look.head[1]) : el("h1", { text: "오늘은 코디 자료가 없어요." }),
     el("p", { class: "wx-line", text: line }),
+    D.old ? el("p", { class: "old-note", text: D.old.last ? `${D.old.age}일 전에 만든 마지막 코디예요. 노트북을 켜면 새로 만들어요.`
+      : `${D.old.age === 1 ? "어제" : D.old.age + "일 전"} 예보로 미리 만든 코디예요.` }) : null,
     sitStrip());
 }
 // 상황: 노트북이 캘린더 일정으로 정한 것. 제목은 노트북에만 있고 여기엔 시각·분류·제목 해시만 온다.
@@ -1212,8 +1214,32 @@ async function start() {
     }
   });
 }
+// 노트북이 며칠 닫혀 있어도 그날 코디가 보이게(docs/plan.md Q54): 미리 만든 날들(ahead) 가운데 지금 날짜에 맞는 것을 고른다.
+// 오후 3시 전에는 오늘 것, 그 뒤에는 내일 것. 노트북이 갱신할 때 쓰는 기준과 같다.
+function pickDay(data, now = new Date()) {
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = iso(now), tomorrow = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const want = now.getHours() < 15 ? today : tomorrow;
+  if (!data.days) {  // 처음 한 번: 받은 그대로 적어 둔다
+    data.days = [{ day: data.day, weather: data.weather, looks: data.looks, more: data.more }, ...(data.ahead || [])];
+    data.sent = data.earlier;
+  }
+  const days = data.days;
+  const got = days.find((x) => x.day.date === want) || days.filter((x) => x.day.date < want).pop() || days[0];
+  const isToday = got.day.date <= today;  // 미리 만든 날이 다 지났으면 마지막 것을 오늘 것으로 보인다
+  const mine = days.find((x) => x.day.date === today);
+  const age = Math.round((Date.parse(today) - Date.parse(data.built.slice(0, 10))) / 864e5);
+  Object.assign(data, {
+    day: Object.assign({}, got.day, { sits: days[0].day.sits, when: isToday ? "Today" : "Tomorrow", ko: isToday ? "오늘 입을 옷" : "내일 입을 옷" }),
+    weather: got.weather, looks: got.looks, more: got.more || [], issue: `No. ${got.day.date.slice(5).replace("-", "")}`,
+    earlier: isToday ? null : data.sent && data.sent.date === today ? data.sent
+      : mine ? { date: today, label: mine.day.label, looks: mine.looks, wx: `${mine.weather.sky} ${Math.round(mine.weather.low)}–${Math.round(mine.weather.high)}°` } : null,
+    old: got !== days[0] || age >= 2 ? { age, last: got.day.date < want } : null,
+  });
+  return data;
+}
 function show(data) {
-  D = data;
+  D = pickDay(data);
   ITEMS = Object.fromEntries(D.items.map((i) => [i.id, i]));
   $("#issue").textContent = `${D.issue} · ${md(D.built)} 갱신`;
   $("#top").hidden = $("#tabs").hidden = false;
@@ -1222,6 +1248,11 @@ function show(data) {
   flush();  // 지난번에 못 보낸 반응이 있으면 지금
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeSheet(); });
+document.addEventListener("visibilitychange", () => {  // 열어 둔 채 날이 바뀌었으면 그날 코디로
+  if (document.hidden || !D) return;
+  const was = D.day.date;
+  if (pickDay(D).day.date !== was) { $("#issue").textContent = `${D.issue} · ${md(D.built)} 갱신`; route(); }
+});
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   // 새 판의 서비스 워커가 자리를 잡으면 한 번 다시 열어 새 화면을 쓴다(처음 설치 때는 그대로)
   const had = !!navigator.serviceWorker.controller;

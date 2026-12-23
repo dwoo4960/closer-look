@@ -69,6 +69,7 @@ button { font: inherit; color: inherit; }
   letter-spacing: -.02em; margin: 18px 0 10px;
 }
 .wx-line { font-size: 12px; color: var(--sub); line-height: 1.6; margin: 0; }
+.old-note { font-size: 12px; line-height: 1.6; margin: 6px 0 0; padding: 6px 10px; border: 1px solid var(--line); display: inline-block; }
 .wx {
   display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 11px;
