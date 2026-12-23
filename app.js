@@ -14,11 +14,13 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231812";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231833";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
 const SLOT_KO = { outer: "아우터", top: "상의", bottom: "하의", shoes: "신발", acc: "소품" };
+// 코디에 곁들이는 소품의 종류(노트북 pick_extras와 같은 낱말로 가른다). 지갑·목걸이 같은 것은 빈 문자열
+const accKind = (i) => (i.slot !== "acc" ? "" : /넥타이/.test(i.name) ? "넥타이" : /belt|벨트/i.test(i.name) ? "벨트" : "");
 // 옷장 칸(이 순서로 머리글 아래에 모은다). 정장은 재킷·바지를 한 벌로 Suit 칸에 둔다(2026-12-17 본인 요청)
 const CATS = [["outer", "Outer"], ["top", "Top"], ["bottom", "Pants"], ["suit", "Suit"], ["shoes", "Shoes"], ["acc", "Acc"]];
 const $ = (s, r = document) => r.querySelector(s);
@@ -305,6 +307,7 @@ function sitSheet() {
   ].filter(Boolean));
 }
 // 코디 한 벌에 남긴 내 반응(이 휴대폰에 기억). swap은 추천과 다르게 입은 옷 {추천 옷: 실제 입은 옷}(Q51)
+// acc는 바꾼 벨트·넥타이 {추천 소품: 바꾼 소품}. 소품은 pieces 밖이라 그림만 바뀌고 착용 일지와 배우는 짝에는 들어가지 않는다
 // 내일 코디 정해 두기(docs/plan.md Q52): 자기 전에 한 벌을 골라 두면 아침에 그 코디를 맨 위에 보인다.
 // 아침 갱신으로 코디가 바뀌어도 보이게 코디를 통째로 적어 두고, 고를 때의 예보도 같이 적어 밤사이 바뀐 것을 알린다.
 const planKey = (look) => look.pieces.join(" ");
@@ -334,7 +337,8 @@ function reactState(look, day, wx) {
   const key = `${day}|${look.pieces.join(" ")}`;  // 아침 갱신으로 코디가 바뀌어도 반응이 다른 코디로 옮겨 붙지 않게
   const get = () => load(REACT_STORE, {})[key] || {};
   const actual = (s = get()) => look.pieces.map((id) => (s.swap || {})[id] || id);
-  const set = (patch) => {
+  const extras = (s = get()) => (look.extras || []).map((id) => (ITEMS[(s.acc || {})[id]] ? s.acc[id] : id));
+  const set = (patch, send = true) => {
     const all = load(REACT_STORE, {});
     const cur = { ...(all[key] || {}), ...patch };
     const ids = actual(cur), swapped = ids.some((id, k) => id !== look.pieces[k]);
@@ -344,12 +348,13 @@ function reactState(look, day, wx) {
     const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
     for (const k of Object.keys(all)) if (k.slice(0, 10) < old) delete all[k];
     keep(REACT_STORE, all);
+    if (!send) return cur;  // 소품만 바꿨을 때: 노트북에 보낼 것이 없다
     // pieces는 실제로 입은 조합, from은 추천했던 조합(바꿔 입었을 때만)
     enqueue({ t: "look", day, n: look.n, title: lookName(look), pieces: ids, ...(swapped ? { from: look.pieces } : {}), worn: !!cur.worn, verdict: cur.verdict || null,
       tags: cur.tags || [], blame: cur.verdict === "bad" ? cur.blame : [], memo: cur.verdict ? cur.memo || "" : "", wx });
     return cur;
   };
-  return { get, set, actual, swapped: (s = get()) => actual(s).some((id, k) => id !== look.pieces[k]) };
+  return { get, set, actual, extras, swapped: (s = get()) => actual(s).some((id, k) => id !== look.pieces[k]) };
 }
 // 코디 반응: 입었음(그날 코디만)·좋아·별로와 이유. 누르면 바로 저장되고 잠시 뒤 한 번에 보낸다.
 // 별로일 때는 그림(boardEl)의 옷을 눌러 어긋난 옷을 한두 벌 표시한다. 표시가 없으면 이 코디만 덜 보여 준다(Q61)
@@ -495,37 +500,44 @@ function lookHow(look) {
   return el("div", { class: "how" }, look.method ? el("p", { class: "way", text: look.method }) : null,
     el("dl", {}, look.how.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])));
 }
-// 코디 그림의 옷을 눌렀을 때: 보기, 다른 옷으로 바꿔 입기(Q51). 소품은 바로 연다
+// 코디 그림의 옷을 눌렀을 때: 보기, 다른 옷으로 바꿔 입기(Q51). 벨트·넥타이도 같은 종류끼리 바꾼다(그림만, 2026-12-23 본인 요청)
+const pieceName = (id) => (ITEMS[id] ? `${ITEMS[id].brand} ${accKind(ITEMS[id]) || ITEMS[id].cat || ITEMS[id].short}` : id);
 function pieceMenu(look, st, id, view, redraw, past) {
-  const s = st.get(), swap = s.swap || {}, item = ITEMS[id];
-  const orig = look.pieces.find((p) => (swap[p] || p) === id);
+  const s = st.get(), item = ITEMS[id], kind = item ? accKind(item) : "";
+  const key = kind ? "acc" : "swap", swap = s[key] || {};
+  const orig = (kind ? look.extras || [] : look.pieces).find((p) => (swap[p] || p) === id);
   const open = () => (view ? view() : showItem(id));
   if (!orig || !item) return open();
-  const change = (to) => { const next = { ...swap }; if (to === orig) delete next[orig]; else next[orig] = to; st.set({ swap: next }); closeSheet(); redraw(); };
+  const change = (to) => { const next = { ...swap }; if (to === orig) delete next[orig]; else next[orig] = to; st.set({ [key]: next }, !kind); closeSheet(); redraw(); };
   const pick = () => {
-    const worn = st.actual(s);
-    const list = D.items.filter((i) => i.slot === item.slot && i.status === "보유" && !i.twin && i.id !== id && (i.id === orig || !worn.includes(i.id)))
+    const worn = [...st.actual(s), ...st.extras(s)];
+    const list = D.items.filter((i) => i.slot === item.slot && (!kind || (accKind(i) === kind && i.cut)) && i.status === "보유" && !i.twin && i.id !== id && (i.id === orig || !worn.includes(i.id)))
       .sort((a, b) => (b.id === orig) - (a.id === orig) || FAM_ORDER.indexOf(a.fam) - FAM_ORDER.indexOf(b.fam) || a.L - b.L);
-    openSheet(`${SLOT_KO[item.slot]} 바꾸기`, [
-      el("p", { class: "small", style: "margin-top:12px", text: past ? "실제로 입은 옷을 골라 주세요. 그림이 바뀌고 ‘이렇게 입었어요’를 누르면 그 조합으로 기록돼요." : "바꿔 볼 옷을 골라 주세요. 그림이 그 옷으로 바뀌어요." }),
+    const say = !list.length ? `바꿀 수 있는 다른 ${kind || "옷"}${kind ? "가" : "이"} 없어요.`
+      : kind ? `바꿀 ${kind}를 골라 주세요. 그림이 그 ${kind}로 바뀌어요. 소품은 착용 기록에는 남지 않아요.`
+        : past ? "실제로 입은 옷을 골라 주세요. 그림이 바뀌고 ‘이렇게 입었어요’를 누르면 그 조합으로 기록돼요." : "바꿔 볼 옷을 골라 주세요. 그림이 그 옷으로 바뀌어요.";
+    openSheet(`${kind || SLOT_KO[item.slot]} 바꾸기`, [
+      el("p", { class: "small", style: "margin-top:12px", text: say }),
       el("div", { class: "pick-grid" }, list.map((i) => cell(i, () => change(i.id)))),
     ]);
   };
-  openSheet(`${item.brand} ${item.cat || item.short}`, el("div", { class: "menu" },
-    el("button", { text: "이 옷 보기", onclick: () => { closeSheet(); open(); } }),
-    el("button", { text: past ? "다른 옷으로 바꿔 입었어요" : "다른 옷으로 바꿔 보기", onclick: pick }),
-    orig !== id && ITEMS[orig] ? el("button", { text: `추천대로 되돌리기 · ${ITEMS[orig].brand} ${ITEMS[orig].cat || ""}`, onclick: () => change(orig) }) : null));
+  openSheet(pieceName(id), el("div", { class: "menu" },
+    el("button", { text: `이 ${kind || "옷"} 보기`, onclick: () => { closeSheet(); open(); } }),
+    el("button", { text: kind ? `다른 ${kind}로 바꾸기` : past ? "다른 옷으로 바꿔 입었어요" : "다른 옷으로 바꿔 보기", onclick: pick }),
+    orig !== id && ITEMS[orig] ? el("button", { text: `추천대로 되돌리기 · ${pieceName(orig)}`, onclick: () => change(orig) }) : null));
 }
 // 코디 카드. 바꿔 입은 옷이 있으면 그 조합으로 그리고, 추천 설명 대신 무엇을 바꿨는지 적는다
 function lookCard(look, day = D.day.date, canWear = D.day.when === "Today", wx = wxText()) {
   const st = reactState(look, day, wx), card = el("div", { class: "look" });
-  const name = (id) => (ITEMS[id] ? `${ITEMS[id].brand} ${ITEMS[id].cat || ITEMS[id].short}` : id);
   const draw = () => {
-    const s = st.get(), ids = st.actual(s), swapped = st.swapped(s);
-    const pieces = board({ ...look, pieces: ids });
+    const s = st.get(), ids = st.actual(s), swapped = st.swapped(s), acc = st.extras(s);
+    // 바꾼 것: 옷이 바뀌면 추천 설명이 맞지 않아 빼고, 벨트·넥타이만 바뀌면 설명은 그대로 둔다
+    const moved = [...look.pieces.map((id, k) => [id, ids[k]]), ...(look.extras || []).map((id, k) => [id, acc[k]])].filter(([was, now]) => was !== now);
+    const pieces = board({ ...look, pieces: ids, extras: acc });
     pieces.menu = (id, view) => pieceMenu(look, st, id, view, draw, canWear);
     card.replaceChildren(...[lookHead(look), pieces,
-      swapped ? el("p", { class: "note swapped", text: (canWear ? "바꿔 입음 · " : "바꿔 봄 · ") + look.pieces.filter((id, k) => id !== ids[k]).map((id) => `${name(id)} → ${name(s.swap[id])}`).join(", ") }) : lookHow(look),
+      moved.length ? el("p", { class: "note swapped", text: (canWear ? "바꿔 입음 · " : "바꿔 봄 · ") + moved.map(([was, now]) => `${pieceName(was)} → ${pieceName(now)}`).join(", ") }) : null,
+      swapped ? null : lookHow(look),
       !swapped && look.note ? el("p", { class: "note", text: look.note }) : null,
       reactBar(look, day, canWear, wx, pieces, st)].filter(Boolean));
   };
