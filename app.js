@@ -9,11 +9,12 @@ const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
 const REACT_STORE = "tbh.react";  // 코디별 내 반응(버튼 상태)
 const CARD_STORE = "tbh.cards";   // 빈칸 카드에 답한 것
 const SIT_STORE = "tbh.sit";      // 휴대폰에서 고친 상황(다음 갱신 전까지 화면에 먼저 보인다)
+const PLAN_STORE = "tbh.plan";    // 자기 전에 골라 둔 내일 코디(이 휴대폰에만)
 const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"];  // 하루에 여럿이면 앞쪽 기준(노트북과 같게)
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231539";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231552";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
@@ -237,8 +238,8 @@ function wornText(ids, label) {
 }
 
 // ── 오늘 ────────────────────────────────────────────────────────────────
-function cover() {
-  const w = D.weather, look = D.looks[0];
+function cover(look = D.looks[0]) {
+  const w = D.weather;
   const p = w.periods || {};
   const feels = ["아침", "낮", "저녁"].filter((k) => p[k]).map((k) => `${k} ${Math.round(p[k].feels)}°`).join(" ");
   const rain = w.kinds && w.kinds.length ? `${w.kinds.join("·")} ${w.pop}%` : w.pop >= 30 ? `비 ${w.pop}%` : "";
@@ -304,6 +305,31 @@ function sitSheet() {
   ].filter(Boolean));
 }
 // 코디 한 벌에 남긴 내 반응(이 휴대폰에 기억). swap은 추천과 다르게 입은 옷 {추천 옷: 실제 입은 옷}(Q51)
+// 내일 코디 정해 두기(docs/plan.md Q52): 자기 전에 한 벌을 골라 두면 아침에 그 코디를 맨 위에 보인다.
+// 아침 갱신으로 코디가 바뀌어도 보이게 코디를 통째로 적어 두고, 고를 때의 예보도 같이 적어 밤사이 바뀐 것을 알린다.
+const planKey = (look) => look.pieces.join(" ");
+function planOf(date) {
+  const p = load(PLAN_STORE, {})[date];
+  return p && p.look && p.look.pieces.every((id) => ITEMS[id]) ? p : null;  // 그사이 처분한 옷이 있으면 쓰지 않는다
+}
+function setPlan(date, look) {
+  const all = load(PLAN_STORE, {}), w = D.weather, old = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+  for (const k of Object.keys(all)) if (k < old) delete all[k];
+  if (look) all[date] = { look, wx: { low: w.low, high: w.high, rule: w.rule, kinds: w.kinds || [], feels: ((w.periods || {})["아침"] || {}).feels } };
+  else delete all[date];
+  keep(PLAN_STORE, all);
+}
+const WET_SHY = /suede|스웨이드|nubuck|누벅|canvas|캔버스|reverse|리버스/i;  // 노트북의 RAIN_SHY와 같은 뜻
+function planNote(plan, look) {
+  const a = plan.wx || {}, w = D.weather, now = ((w.periods || {})["아침"] || {}).feels, out = [];
+  if (a.feels != null && now != null && Math.abs(Math.round(now) - Math.round(a.feels)) >= 3) out.push(`아침 체감 ${Math.round(a.feels)}° → ${Math.round(now)}°`);
+  const wet = (w.kinds || []).filter((k) => !(a.kinds || []).includes(k));
+  if (wet.length) out.push(`${wet.join("·")} 소식이 생겼어요`);
+  if (!out.length && a.rule && w.rule && a.rule !== w.rule) out.push(`옷차림 기준 ‘${a.rule}’ → ‘${w.rule}’`);
+  if (!out.length) return null;
+  const st = reactState(look, D.day.date, ""), shy = wet.length && st.actual().some((id) => ITEMS[id] && ITEMS[id].slot === "shoes" && WET_SHY.test(`${ITEMS[id].name} ${ITEMS[id].mat}`));
+  return el("p", { class: "old-note", text: `밤사이 예보가 바뀌었어요: ${out.join(", ")}.` + (shy ? " 고른 신발은 젖으면 안 좋은 소재예요." : "") });
+}
 function reactState(look, day, wx) {
   const key = `${day}|${look.pieces.join(" ")}`;  // 아침 갱신으로 코디가 바뀌어도 반응이 다른 코디로 옮겨 붙지 않게
   const get = () => load(REACT_STORE, {})[key] || {};
@@ -329,6 +355,7 @@ function reactState(look, day, wx) {
 // 별로일 때는 그림(boardEl)의 옷을 눌러 어긋난 옷을 한두 벌 표시한다. 표시가 없으면 이 코디만 덜 보여 준다(Q61)
 function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx)) {
   const root = el("div", { class: "react" });
+  const canPlan = !canWear && D.day.when === "Tomorrow" && day === D.day.date;  // 내일 코디에서만 ‘내일 이걸로’(Q52)
   const draw = () => {
     const s = st.get(), ids = st.actual(s), swapped = st.swapped(s);
     const set = (patch) => {
@@ -337,6 +364,7 @@ function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx
       draw();
     };
     const tog = (label, on, fn, cls = "rb") => el("button", { class: cls + (on ? " on" : ""), text: label, onclick: fn, "aria-pressed": on ? "true" : "false" });
+    const plan = canPlan && planOf(day), planned = !!plan && planKey(plan.look) === planKey(look);
     const verdict = (v) => () => set({ verdict: s.verdict === v ? null : v, tags: [], blame: [], memo: "", other: false });
     const tags = (s.verdict === "good" ? GOOD_TAGS : BAD_TAGS).filter((t) => t !== "주변 반응" || s.worn);
     const praised = s.verdict === "good" && (s.tags || []).includes("주변 반응");  // 누가 뭐라고 했는지 적는 칸을 바로 연다(Q65)
@@ -355,6 +383,11 @@ function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx
     root.replaceChildren(...[
       el("div", { class: "rb-row" },
         canWear ? tog(swapped ? "이렇게 입었어요" : "입었음", s.worn, () => set({ worn: !s.worn, tags: (s.tags || []).filter((t) => t !== "주변 반응" || !s.worn) })) : null,
+        canPlan ? tog(planned ? "✓ 내일 이걸로" : "내일 이걸로", planned, () => {
+          setPlan(day, planned ? null : look);
+          toast(planned ? "골라 둔 것을 풀었어요." : "내일 아침 맨 위에 보여 드릴게요.");
+          document.dispatchEvent(new Event("planchange"));
+        }, "rb rb-plan") : null,
         tog("좋아", s.verdict === "good", verdict("good")),
         tog("별로", s.verdict === "bad", verdict("bad")),
         el("button", { class: "rb rb-more-b", text: "⋯", "aria-label": "더 보기", onclick: () => openSheet("이 코디로", el("div", { class: "menu" },
@@ -368,6 +401,10 @@ function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx
         : "어긋난 옷이 있으면 위 그림에서 한두 벌 눌러 주세요. 안 누르면 이 코디만 덜 보여 드려요." }) : null].filter(Boolean));
   };
   draw();
+  if (canPlan) {  // 다른 코디를 고르면 이 코디의 표시도 풀리게
+    const onPlan = () => (root.isConnected ? draw() : document.removeEventListener("planchange", onPlan));
+    document.addEventListener("planchange", onPlan);
+  }
   return root;
 }
 const wxText = () => `${D.weather.sky} ${Math.round(D.weather.low)}~${Math.round(D.weather.high)}°`;
@@ -417,7 +454,7 @@ function layout(items, extras) {
 }
 function board(look) {
   const find = (ids) => (ids || []).map((id) => ITEMS[id]).filter(Boolean);
-  const items = find(look.pieces), extras = find(look.extras), wake = look.wake && look.wake.id;
+  const items = find(look.pieces), extras = find(look.extras).filter((i) => i.cut), wake = look.wake && look.wake.id;
   if (items.some((i) => !i.cut)) {
     const list = withSuits(items);
     const grid = el("div", { class: "pieces" }, list.map((i, n) => { const b = photo(i); b.dataset.id = i.id;
@@ -529,12 +566,17 @@ function newRow(p) {
 }
 function today() {
   const fresh = D.newin.picks.filter((p) => p.img);
+  // 어젯밤 골라 둔 코디(Q52): 아침 갱신에 같은 조합이 있으면 그것을, 없으면 골라 둘 때 적어 둔 것을 맨 위에
+  const plan = D.day.when === "Today" ? planOf(D.day.date) : null;
+  const picked = plan ? D.looks.find((l) => planKey(l) === planKey(plan.look)) || plan.look : null;
+  const rest = picked ? D.looks.filter((l) => l !== picked) : D.looks;
   return [
-    cover(),
+    cover(picked || D.looks[0]),
     earlierSection(),
-    D.looks[0] ? el("section", {}, sec("The Look", D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), D.looks.map((look) => lookCard(look)),
+    picked ? el("section", {}, sec("Picked", "어젯밤 골라 둔 코디"), planNote(plan, picked), lookCard(picked)) : null,
+    rest[0] ? el("section", {}, sec("The Look", picked ? "오늘의 다른 코디" : D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), rest.map((look) => lookCard(look)),
       el("p", { class: "cap2 after", text: D.day.when === "Today" ? "한두 벌을 다르게 입었다면 그림에서 그 옷을 눌러 바꿔 주세요. 바꾼 조합으로 기록하고 다음 추천에 반영해요."
-        : "그림에서 옷을 누르면 다른 옷으로 바꿔 볼 수 있어요." })) : null,
+        : "그림에서 옷을 누르면 다른 옷으로 바꿔 볼 수 있어요. ‘내일 이걸로’를 눌러 두면 내일 아침 맨 위에 보여요." })) : null,
     moreMoods(),
     fresh.length ? el("section", {}, sec("New In", "볼 만한 신상품", String(D.newin.picks.length)),
       el("div", { class: "newstrip" }, fresh.slice(0, 3).map((p) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" },
@@ -548,10 +590,12 @@ function today() {
 function earlierSection() {
   const e = D.earlier;
   if (!e || !e.looks || !e.looks.length) return null;
+  const plan = planOf(e.date);
+  const looks = plan && !e.looks.some((l) => planKey(l) === planKey(plan.look)) ? [plan.look, ...e.looks] : e.looks;
   const row = el("div", { class: "moods" }), box = el("div", {});
   const worn = (look) => !!reactState(look, e.date, e.wx || "").get().worn;
   const draw = (open) => {
-    row.replaceChildren(...e.looks.map((l) => el("button", { class: l === open ? "on" : "", text: (worn(l) ? "✓ " : "") + (l.mood || l.title), "aria-pressed": l === open ? "true" : "false",
+    row.replaceChildren(...looks.map((l) => el("button", { class: l === open ? "on" : "", text: (worn(l) ? "✓ " : "") + (l.mood || l.title), "aria-pressed": l === open ? "true" : "false",
       onclick: () => draw(l === open ? null : l) })));
     box.replaceChildren(...(open ? [lookCard(open, e.date, true, e.wx || ""),
       el("p", { class: "cap2 after", text: "다르게 입은 옷은 그림에서 눌러 바꾼 뒤 ‘이렇게 입었어요’를 눌러 주세요." })] : []));
@@ -1250,8 +1294,9 @@ function show(data) {
 document.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeSheet(); });
 document.addEventListener("visibilitychange", () => {  // 열어 둔 채 날이 바뀌었으면 그날 코디로
   if (document.hidden || !D) return;
-  const was = D.day.date;
-  if (pickDay(D).day.date !== was) { $("#issue").textContent = `${D.issue} · ${md(D.built)} 갱신`; route(); }
+  const was = D.day.date + D.day.when;  // 같은 날짜라도 ‘내일 입을 옷’이 ‘오늘 입을 옷’으로 바뀌면 다시 그린다
+  pickDay(D);
+  if (D.day.date + D.day.when !== was) { $("#issue").textContent = `${D.issue} · ${md(D.built)} 갱신`; route(); }
 });
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   // 새 판의 서비스 워커가 자리를 잡으면 한 번 다시 열어 새 화면을 쓴다(처음 설치 때는 그대로)
