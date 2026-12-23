@@ -14,7 +14,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612231746";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612231755";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
@@ -748,8 +748,14 @@ const fixRow = (r, k) => el("article", { class: "stage fix" },
   el("p", { class: "rd", text: r.text }), lookRow(r.look),
   r.line ? el("p", { class: "cap2 after", text: "이 예시: " + r.line }) : null);
 
+// 내 생각 한 가지: 본인이 말한 것, 그것을 기준과 평균에 대어 본 판단, 수치가 뒷받침하는지
+const viewRow = (r) => el("article", { class: "view" },
+  el("div", { class: "view-h" }, el("h4", { text: r.k }), el("span", { class: "verdict " + r.kind, text: r.verdict })),
+  el("div", { class: "said" }, el("div", { class: "lab", text: "내 생각" }), el("p", { text: r.said })),
+  el("div", { class: "fact" }, el("div", { class: "lab", text: "수치로 보면" }), el("p", { class: "rd", text: r.fact })));
+
 function profileView() {
-  const m = D.taste.me, b = m.body, sh = m.shape, pt = m.points, fx = m.fixes;
+  const m = D.taste.me, b = m.body, sh = m.shape, pt = m.points, fx = m.fixes, vw = m.views;
   const points = (rows) => el("dl", { class: "four pts" }, rows.map(([k, v, src]) =>
     el("div", {}, el("dt", { text: k }), el("dd", {}, v, el("small", { text: src })))));
   return [profileSeg("#profile"),
@@ -764,6 +770,10 @@ function profileView() {
       b.history.length ? [sub("변화 기록"), el("dl", { class: "four" }, b.history.map((h) => el("div", {}, el("dt", { text: h.k }),
         el("dd", { text: h.rows.map(([day, v]) => `${day.replaceAll("-", ".")} ${v}${h.unit}`).join(" → ") }))))]
         : el("p", { class: "cap2", text: b.history_note })),
+    vw ? el("section", {}, sec("Check", "내 생각을 수치로"),
+      el("p", { class: "lede", text: vw.text }),
+      el("div", { class: "views" }, vw.rows.map(viewRow)),
+      el("p", { class: "cap2 after", text: vw.source })) : null,
     el("section", { class: "diag" }, sec("Shape", "장점과 단점"),
       el("h1", {}, twoLines(sh.title)),
       el("p", { class: "note", text: sh.text }),

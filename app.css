@@ -292,6 +292,16 @@ button { font: inherit; color: inherit; }
 /* 프로필: 장점과 단점, 보완하는 법 */
 .pts dd small { display: block; font-family: var(--sans); font-size: 10.5px; color: var(--sub); margin-top: 3px; }
 .fix .lab { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--sub); }
+/* 내 생각을 수치로: 본인 말(왼쪽에 선)과 그 아래 수치로 본 판단. 수치가 다르게 말하는 줄은 판정에 밑줄 */
+.views { margin-top: 14px; border-top: 1px solid var(--line); }
+.view { padding: 16px 0 18px; border-bottom: 1px solid var(--line); }
+.view-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.view-h h4 { font-family: var(--serif-ko); font-weight: 500; font-size: 16px; margin: 0; }
+.verdict { font-size: 11.5px; color: var(--sub); white-space: nowrap; }
+.verdict.differs, .verdict.more, .verdict.partly { color: var(--ink); border-bottom: 1px solid var(--ink); }
+.view .lab { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--sub); margin-bottom: 2px; }
+.view .said { margin: 10px 0 12px; padding-left: 10px; border-left: 2px solid var(--line); }
+.view .said p { font-family: var(--serif-ko); font-size: 14px; line-height: 1.7; color: var(--sub); margin: 0; }
 .fix h3 { font-family: var(--serif-ko); font-weight: 500; font-size: 18px; line-height: 1.45; margin: 2px 0 4px; }
 .fix .row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; }
 .fix .row4.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
