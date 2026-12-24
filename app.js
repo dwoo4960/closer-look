@@ -8,13 +8,14 @@ const GH_STORE = "tbh.gh";        // 반응을 보낼 GitHub 토큰(이 휴대�
 const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
 const REACT_STORE = "tbh.react";  // 코디별 내 반응(버튼 상태)
 const SHOP_STORE = "tbh.shop";    // 신상품에 누른 관심·관심 없음(Q73)
+const REF_STORE = "tbh.refs";     // 참고 룩에 누른 좋아·별로(Q75)
 const SIT_STORE = "tbh.sit";      // 휴대폰에서 고친 상황(다음 갱신 전까지 화면에 먼저 보인다)
 const PLAN_STORE = "tbh.plan";    // 자기 전에 골라 둔 내일 코디(이 휴대폰에만)
 const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"];  // 하루에 여럿이면 앞쪽 기준(노트북과 같게)
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612241510";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612241600";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "너무 무난"];
@@ -687,7 +688,7 @@ function newView() {
       n.rest_total > n.rest.length ? el("p", { class: "cap2 after", text: `${n.rest_total}개 가운데 ${n.rest.length}개만 보여요.` }) : null]) : null,
     n.standing && n.standing.length ? fold(`새 상품은 아니지만 신상품 칸에 있는 것 · ${n.standing.length}`, n.standing.map(newRow)) : null,
     sub("내 옷장과 맞는 것"),
-    n.matches.length ? n.matches.map(newRow) : empty("No match today.", `빈자리(${D.gaps.holes.map((h) => `${h.ko} ${h.row}`).join(", ") || "없음"})와 맞는 상품이 아직 없어요.`),
+    n.matches.length ? n.matches.map(newRow) : empty("No match today.", `빈자리(${D.gaps.holes.map((h) => h.what || `${h.ko} ${h.row}`).join(", ") || "없음"})와 맞는 상품이 아직 없어요.`),
     n.changes.length ? [sub("재입고 · 가격 변화"), n.changes.map(newRow)] : null,
     n.out.length ? fold(`걸러낸 것 · ${n.out_total}`, n.out.map(newRow)) : null,
     sub(`관심 브랜드 진열 중 · ${n.shelf_total}`),
@@ -702,10 +703,67 @@ function newView() {
 }
 
 // ── 트렌드 ──────────────────────────────────────────────────────────────
+// 트렌드 탭 안의 두 화면: 소식 / 참고 룩
+const dots = (s) => s.split("-").map(Number).join(".");
+function readsSeg(on) {
+  const link = (h, t, i) => el("a", { href: h, class: on === h ? "on" : "" }, t, i ? el("i", { text: i }) : null);
+  const now = (D.refs || [])[0];
+  return el("nav", { class: "seg" }, link("#reads", "소식"), link("#reads/looks", "참고 룩", now ? String(now.items.length) : ""));
+}
+// 참고 룩(Q75): 바깥에서 찾은 코디를 가진 옷으로 옮긴 것. 남의 사진은 싣지 않고 원본 링크와 글만 둔다.
+// ‘이거 좋아’를 누른 룩만 다음 갱신부터 오늘 탭의 새 시도에 들어간다
+function refMark(l) {
+  const m = load(REF_STORE, {})[l.id];
+  return m ? m.v : l.mark || "";
+}
+function setRefMark(l, v) {
+  const all = load(REF_STORE, {});
+  all[l.id] = { v, at: nowIso() };
+  keep(REF_STORE, all);
+  enqueue({ t: "ref", id: l.id, v, title: l.title });
+}
+function refCard(l) {
+  const box = el("article", { class: "news ref" });
+  const draw = () => {
+    const mark = refMark(l);
+    const btn = (v, text) => el("button", { class: "btn " + (mark === v ? "fill" : "ghost"), type: "button", text,
+      "aria-pressed": String(mark === v), onclick: () => { setRefMark(l, mark === v ? "" : v); draw(); } });
+    box.replaceChildren(...[
+      el("div", { class: "news-k" }, el("span", { text: l.mood }), mark ? el("b", { text: mark }) : null),
+      el("h3", { text: l.title }),
+      el("div", { class: "how" }, l.way ? el("p", { class: "way", text: l.way }) : null,
+        el("dl", {}, [["입은 것", l.wear], ["색", l.color], ["실루엣", l.shape], ["고른 이유", l.why]]
+          .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]))),
+      el("ul", { class: "news-src" }, el("li", {}, el("a", { href: l.source.url, target: "_blank", rel: "noopener noreferrer" },
+        el("span", { text: `원본 보기: ${l.source.title} · ${l.source.where}` }),
+        el("small", { text: `${l.source.name} · ${dots(l.source.date)}` })))),
+      el("div", { class: "news-mine" }, el("h4", { text: "내 옷으로 옮기면" }), el("p", { text: l.mine_note }),
+        l.mine.length ? tastePics(l.mine) : null,
+        l.missing.length ? el("p", { class: "ref-miss", text: "없는 옷: " + l.missing.map((m) => m.what).join(", ") }) : null),
+      el("div", { class: "nb-row" }, btn("좋아", "이거 좋아"), btn("별로", "별로")),
+      mark === "좋아" ? el("p", { class: "small ref-next", text: "다음 갱신부터 오늘 탭의 새 시도에 넣어 볼게요." })
+        : mark === "별로" ? el("p", { class: "small ref-next", text: "이 룩은 빈자리 계산에서도 빼 둘게요." }) : null].filter(Boolean));
+  };
+  draw();
+  return box;
+}
+function refsView() {
+  const [now, ...past] = D.refs || [];
+  if (!now) return [sec("Looks", "참고 룩"), readsSeg("#reads/looks"), empty("Nothing yet.", "아직 찾아 둔 참고 룩이 없어요."), colophon()];
+  return [
+    sec("Looks", `참고 룩 · ${dots(now.asof)}`, String(now.items.length)), readsSeg("#reads/looks"),
+    el("section", {}, el("p", { class: "lede", text: now.base }), now.note ? el("p", { class: "small", text: now.note }) : null,
+      now.items.map(refCard)),
+    past.length ? el("section", {}, sec("Before", "지난 참고 룩"), past.map((b) => el("details", { class: "nb-more" },
+      el("summary", {}, el("div", { class: "nm", text: b.items.map((l) => l.title).join(" · ") }), el("span", { text: dots(b.asof) })),
+      b.items.map(refCard)))) : null,
+    colophon(),
+  ];
+}
 function readsView() {
   const [week, ...past] = D.trends;
-  if (!week) return [sec("Trend", "이번 주 트렌드"), empty("Quiet week.", "아직 정리한 소식이 없어요."), colophon()];
-  const day = (s) => s.split("-").map(Number).join(".");
+  if (!week) return [sec("Trend", "이번 주 트렌드"), readsSeg("#reads"), empty("Quiet week.", "아직 정리한 소식이 없어요."), colophon()];
+  const day = dots;
   const news = (n) => el("article", { class: "news" },
     el("div", { class: "news-k" }, el("span", { text: n.kind }), el("b", { text: n.take })),
     el("h3", { text: n.title }),
@@ -714,8 +772,8 @@ function readsView() {
     el("ul", { class: "news-src" }, n.sources.map((s) => el("li", {}, el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" },
       el("span", { text: s.title }), el("small", { text: `${s.name} · ${day(s.date)}` }))))));
   return [
-    el("section", {}, sec("Trend", `이번 주 트렌드 · ${day(week.asof)}`),
-      week.note ? el("p", { class: "lede", text: week.note }) : null,
+    sec("Trend", `이번 주 트렌드 · ${day(week.asof)}`), readsSeg("#reads"),
+    el("section", {}, week.note ? el("p", { class: "lede", text: week.note }) : null,
       week.items.length ? week.items.map(news) : empty("Quiet week.", "이번 주에는 남길 만한 소식이 없었어요.")),
     past.length ? el("section", {}, sec("Before", "지난 소식"), past.map((w) => el("details", { class: "nb-more" },
       el("summary", {}, el("div", { class: "nm", text: w.items.map((n) => n.title).join(" · ") || "남길 소식이 없던 주" }), el("span", { text: day(w.asof) })),
@@ -1018,7 +1076,7 @@ function closetView() {
 function gapsView() {
   const g = D.gaps;
   const max = Math.max(...g.grid.flatMap((r) => r.cells));
-  const holes = new Set(g.holes.map((h) => `${h.row}|${h.fam}`));
+  const holes = new Set(g.holes.filter((h) => !h.what).map((h) => `${h.row}|${h.fam}`));  // what: 참고 룩에서 겹친 옷(Q76). 표의 빈칸이 아니다
   return [
     sec("Gaps", "옷장의 빈자리"), closetSeg("#closet/gaps"),
     el("p", { class: "lede", text: "품목과 대표색으로 지금 가진 옷을 펼친 지도예요. 점이 클수록 많이 가진 칸, 빗금은 채울 만한 빈칸입니다." }),
@@ -1032,7 +1090,7 @@ function gapsView() {
       }))))),
     el("p", { class: "map-key", text: `색 순서: ${g.cols.map((c) => c.ko).join(" · ")}. 실선 테두리는 좋아하는 색, 점선은 늘리고 싶은 색.` }),
     sub("규칙으로 찾은 빈자리"),
-    g.holes.length ? el("ul", { class: "shelf" }, g.holes.map((h) => el("li", {}, el("div", {}, el("div", { class: "n", text: `${h.ko} ${h.row}` }), el("div", { class: "small", text: h.why })), el("span", { class: "p", text: `${h.n}벌` }))))
+    g.holes.length ? el("ul", { class: "shelf" }, g.holes.map((h) => el("li", {}, el("div", {}, el("div", { class: "n", text: h.what || `${h.ko} ${h.row}` }), el("div", { class: "small", text: h.why })), h.what ? null : el("span", { class: "p", text: `${h.n}벌` }))))
       : empty("Well stocked.", "좋아하는 색 기준으로 빈칸이 없어요."),
     g.notes ? [sub(`스타일리스트 노트 · ${g.notes.date}`),
       el("ol", { class: "notes" }, g.notes.items.map((n) => el("li", {}, el("b", { text: n.title }), el("p", { text: n.body })))),
@@ -1223,7 +1281,7 @@ function showItem(id) {
 }
 
 // ── 길 찾기 ─────────────────────────────────────────────────────────────
-const VIEWS = { today, reads: readsView, taste: tasteView, profile: profileView, "profile/size": sizeView, "profile/colour": colourView, closet: closetView,
+const VIEWS = { today, reads: readsView, "reads/looks": refsView, taste: tasteView, profile: profileView, "profile/size": sizeView, "profile/colour": colourView, closet: closetView,
   "closet/gaps": gapsView, "closet/looks": wornView, buy: buyView, "buy/new": newView, "buy/wish": wishView };
 const MOVED = { new: "buy/new", "closet/taste": "taste", "taste/me": "profile", "closet/cards": "closet" };  // 자리를 옮기거나 없앤 화면(2026-12-17, 12-23, 12-24: 빈칸 화면은 대화로 옮김, Q72)
 function route() {

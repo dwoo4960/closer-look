@@ -214,6 +214,12 @@ button { font: inherit; color: inherit; }
 .news-src a { display: block; text-decoration: none; padding: 5px 0; font-size: 12.5px; line-height: 1.5; }
 .news-src a span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .news-src small { display: block; font-size: 11px; color: var(--sub); }
+.news.ref .how { margin-top: 10px; }
+.news.ref .news-src { margin-top: 10px; }
+.news.ref .pieces { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.news.ref .pieces .brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ref-miss { margin-top: 10px !important; font-size: 12.5px !important; color: var(--sub); }
+.ref-next { margin: 8px 0 0; }
 .diag h1 { font-family: var(--serif-ko); font-weight: 500; font-size: 29px; line-height: 1.36; letter-spacing: -.03em; margin: 20px 0 14px; }
 .diag > h2 { font-family: var(--serif-ko); font-weight: 500; font-size: 23px; line-height: 1.4; letter-spacing: -.03em; margin: 18px 0 12px; }
 .diag .note + .note { margin-top: 12px; }
