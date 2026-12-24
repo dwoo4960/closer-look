@@ -14,10 +14,10 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612240700";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612241432";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
-const GOOD_TAGS = ["실루엣", "톤", "무드", "계절감", "포인트", "주변 반응"];
-const BAD_TAGS = ["실루엣", "톤", "무드", "계절감", "너무 무난"];
+const GOOD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "포인트", "주변 반응"];
+const BAD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "너무 무난"];
 const SLOT_KO = { outer: "아우터", top: "상의", bottom: "하의", shoes: "신발", acc: "소품" };
 // 코디에 곁들이는 소품의 종류(노트북 pick_extras와 같은 낱말로 가른다). 지갑·목걸이 같은 것은 빈 문자열
 const accKind = (i) => (i.slot !== "acc" ? "" : /넥타이/.test(i.name) ? "넥타이" : /belt|벨트/i.test(i.name) ? "벨트" : "");
@@ -240,16 +240,25 @@ function wornText(ids, label) {
 }
 
 // ── 오늘 ────────────────────────────────────────────────────────────────
-function cover(look = D.looks[0]) {
+function cover(look = D.looks[0], live = null) {
   const w = D.weather;
   const p = w.periods || {};
   const feels = ["아침", "낮", "저녁"].filter((k) => p[k]).map((k) => `${k} ${Math.round(p[k].feels)}°`).join(" ");
   const rain = w.kinds && w.kinds.length ? `${w.kinds.join("·")} ${w.pop}%` : w.pop >= 30 ? `비 ${w.pop}%` : "";
   const line = [`${w.sky} ${Math.round(w.low)}~${Math.round(w.high)}°`, feels && `체감 ${feels}`, rain, w.rule].filter(Boolean).join(" · ");
+  const h1 = look ? el("h1", {}, look.head[0], el("br"), look.head[1]) : el("h1", { text: "오늘은 코디 자료가 없어요." });
+  if (live) {  // ‘입었음’을 누르면 제목이 그 코디로 바뀐다(Q78)
+    const onWorn = () => {
+      if (!h1.isConnected) return document.removeEventListener("wornchange", onWorn);
+      const now = live();
+      if (now) h1.replaceChildren(now.head[0], el("br"), now.head[1]);
+    };
+    document.addEventListener("wornchange", onWorn);
+  }
   return el("section", { class: "cover" },
     el("div", { class: "dateline" }, el("span", { class: "date", text: D.day.label }), el("span", { class: "day", text: D.day.dow }),
       el("span", { class: "when", text: D.day.ko })),
-    look ? el("h1", {}, look.head[0], el("br"), look.head[1]) : el("h1", { text: "오늘은 코디 자료가 없어요." }),
+    h1,
     el("p", { class: "wx-line", text: line }),
     D.old ? el("p", { class: "old-note", text: D.old.last ? `${D.old.age}일 전에 만든 마지막 코디예요. 노트북을 켜면 새로 만들어요.`
       : `${D.old.age === 1 ? "어제" : D.old.age + "일 전"} 예보로 미리 만든 코디예요.` }) : null,
@@ -366,6 +375,7 @@ function reactBar(look, day, canWear, wx, boardEl, st = reactState(look, day, wx
     const set = (patch) => {
       st.set(patch);
       if (patch.worn) toast(swapped ? "바꿔 입은 대로 남겼어요." : "입었음으로 남겼어요.");
+      if ("worn" in patch) document.dispatchEvent(new Event("wornchange"));
       draw();
     };
     const tog = (label, on, fn, cls = "rb") => el("button", { class: cls + (on ? " on" : ""), text: label, onclick: fn, "aria-pressed": on ? "true" : "false" });
@@ -582,8 +592,10 @@ function today() {
   const plan = D.day.when === "Today" ? planOf(D.day.date) : null;
   const picked = plan ? D.looks.find((l) => planKey(l) === planKey(plan.look)) || plan.look : null;
   const rest = picked ? D.looks.filter((l) => l !== picked) : D.looks;
+  // 표지의 제목은 실제로 입은 코디를 따른다(Q78): ‘입었음’을 누른 코디 > 어젯밤 골라 둔 코디 > 첫 코디
+  const headLook = () => (D.day.when === "Today" ? [...D.looks, ...(D.more || [])].find((l) => reactState(l, D.day.date, "").get().worn) : null) || picked || D.looks[0];
   return [
-    cover(picked || D.looks[0]),
+    cover(headLook(), headLook),
     earlierSection(),
     picked ? el("section", {}, sec("Picked", "어젯밤 골라 둔 코디"), planNote(plan, picked), lookCard(picked)) : null,
     rest[0] ? el("section", {}, sec("The Look", picked ? "오늘의 다른 코디" : D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), rest.map((look) => lookCard(look)),
