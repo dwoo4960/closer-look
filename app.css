@@ -152,6 +152,10 @@ button { font: inherit; color: inherit; }
 .row.pick { grid-template-columns: 104px 1fr; padding: 14px 0; }
 .row.pick .ph { width: 104px; height: 130px; }
 .row.pick .why { font-family: var(--serif-ko); font-size: 13px; line-height: 1.7; color: var(--ink); margin-top: 8px; }
+.row a { display: block; text-decoration: none; color: inherit; }
+.nb-row { display: flex; gap: 6px; margin-top: 9px; }
+.nb-why { margin-top: 7px; }
+.row.passed .ph, .row.passed a, .row.passed .marks, .row.passed .why { opacity: .35; }
 .fold { border-bottom: 1px solid var(--line); }
 .fold summary { display: flex; justify-content: space-between; align-items: center; padding: 14px 0 12px; cursor: pointer; list-style: none;
   font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--sub); text-transform: uppercase; }
@@ -462,18 +466,6 @@ button { font: inherit; color: inherit; }
 .rb-more { display: flex; gap: 18px; margin-top: 11px; font-size: 12px; }
 .rb-more a { color: var(--sub); border-bottom: 1px solid var(--line); cursor: pointer; text-decoration: none; padding-bottom: 1px; }
 
-/* 빈칸 채우기 */
-.banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--ink); padding: 12px 14px; margin: 14px 0 4px; text-decoration: none; }
-.banner b { display: block; font: 500 15px var(--serif-ko); }
-.banner small { font-size: 11px; color: var(--sub); }
-.banner i { font-family: var(--serif-en); font-size: 20px; white-space: nowrap; }
-.progress { height: 2px; background: var(--line); margin: 14px 0 6px; }
-.progress i { display: block; height: 100%; background: var(--ink); transition: width .3s; }
-.card { border-top: 1px solid var(--ink); padding-top: 14px; margin-top: 8px; }
-.card .ph { aspect-ratio: 4 / 5; cursor: zoom-in; }
-.card-name { font-family: var(--serif-ko); font-weight: 500; font-size: 19px; line-height: 1.4; margin: 3px 0 4px; }
-.q { margin-top: 18px; }
-.q-t { font: 15px var(--serif-ko); margin: 0 0 8px; }
 .conn { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; font: 10px var(--mono); color: var(--sub); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 /* 상황(6단계 ②) */
 .sit { display: grid; grid-template-columns: auto 1fr auto; gap: 3px 12px; align-items: baseline; width: 100%; margin-top: 14px; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }

@@ -7,14 +7,14 @@ const LOOKS_STORE = "tbh.looks";
 const GH_STORE = "tbh.gh";        // 반응을 보낼 GitHub 토큰(이 휴대폰에만)
 const QUEUE_STORE = "tbh.queue";  // 아직 못 보낸 반응
 const REACT_STORE = "tbh.react";  // 코디별 내 반응(버튼 상태)
-const CARD_STORE = "tbh.cards";   // 빈칸 카드에 답한 것
+const SHOP_STORE = "tbh.shop";    // 신상품에 누른 관심·관심 없음(Q73)
 const SIT_STORE = "tbh.sit";      // 휴대폰에서 고친 상황(다음 갱신 전까지 화면에 먼저 보인다)
 const PLAN_STORE = "tbh.plan";    // 자기 전에 골라 둔 내일 코디(이 휴대폰에만)
 const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"];  // 하루에 여럿이면 앞쪽 기준(노트북과 같게)
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612241432";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612241453";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "너무 무난"];
@@ -161,7 +161,7 @@ function connectSheet() {
   const field = el("input", { class: "namefield", type: "password", autocomplete: "off", spellcheck: "false", placeholder: "github_pat_…" });
   const msg = el("p", { class: "small", text: gh.token ? `연결됨 · ${connText()}` : "" });
   openSheet("반응 보낼 곳", [
-    el("p", { class: "lede", style: "margin-top:12px", text: "‘입었음·좋아·별로’와 빈칸 카드 답은 비밀번호 열쇠로 잠가 closer-look 저장소의 inbox 칸에 올라가고, 노트북이 갱신 때 가져가 기록해요." }),
+    el("p", { class: "lede", style: "margin-top:12px", text: "‘입었음·좋아·별로’와 신상품에 누른 표시는 비밀번호 열쇠로 잠가 closer-look 저장소의 inbox 칸에 올라가고, 노트북이 갱신 때 가져가 기록해요." }),
     el("p", { class: "small", text: "closer-look에만 쓸 수 있게 만든 GitHub 토큰을 한 번 붙여 넣으세요. 이 휴대폰에만 저장돼요." }),
     field,
     el("div", { class: "actions" },
@@ -567,6 +567,29 @@ function moreMoods() {
   return el("section", {}, sec("More Moods", "다른 무드로 입고 싶다면"), row, box);
 }
 function fold(title, kids) { return el("details", { class: "fold" }, el("summary", { text: title }), kids); }
+// 신상품에 누른 표시(Q73): 관심은 구매 › 관심 목록에 모이고, 관심 없음은 다음 갱신부터 목록에서 빠진다
+const PASS_WHY = ["취향 아님", "비슷한 옷 있음", "가격", "지금은 필요 없음"];
+function shopMark(p) {
+  return load(SHOP_STORE, {})[p.url] || { v: (D.newin.wish || []).some((w) => w.url === p.url) ? "관심" : "", why: "" };
+}
+function setShopMark(p, v, why = "") {
+  const all = load(SHOP_STORE, {});
+  all[p.url] = { v, why, at: nowIso(), card: { shop: p.shop, brand: p.brand, name: p.name, price: p.price, url: p.url, img: p.img || "" } };
+  const old = new Date(Date.now() - 90 * 864e5).toISOString();  // 푼 표시도 노트북 갱신이 따라올 때까지는 남겨 둔다
+  for (const k of Object.keys(all)) if (all[k].at < old) delete all[k];
+  keep(SHOP_STORE, all);
+  enqueue({ t: "shop", id: p.url, v, why, shop: p.shop, brand: p.brand, name: p.name, price: p.price });
+  document.dispatchEvent(new Event("shopchange"));
+}
+function wishList() {
+  const local = load(SHOP_STORE, {}), seen = new Set(), out = [];
+  for (const w of D.newin.wish || []) {
+    seen.add(w.url);
+    if (!local[w.url] || local[w.url].v === "관심") out.push(w);
+  }
+  for (const [url, m] of Object.entries(local)) if (m.v === "관심" && !seen.has(url) && m.card) out.push({ ...m.card, note: "방금 담음" });
+  return out;
+}
 function newRow(p) {
   const box = el("div", { class: "ph contain" });
   if (p.img) {
@@ -581,13 +604,28 @@ function newRow(p) {
   if (p.colors > 1) marks.push(el("span", { class: "mark soft", text: `색 ${p.colors}가지` }));
   if (p.gap) marks.push(el("span", { class: "mark fill", text: `빈자리 · ${p.gap}` }));
   if (p.change) marks.push(el("span", { class: "mark", text: p.change }));
-  return el("a", { class: "row" + (p.why ? " pick" : ""), href: p.url, target: "_blank", rel: "noopener noreferrer" }, box,
-    el("div", {}, el("div", { class: "meta", text: `${p.shop} · ${p.brand}` }), el("div", { class: "title", text: p.name }),
-      el("div", { class: "price", text: won(p.price) }), marks.length ? el("div", { class: "marks" }, marks) : null,
-      p.why ? el("div", { class: "why", text: p.why }) : null));
+  if (p.note) marks.push(el("span", { class: "mark soft", text: p.note }));
+  const open = (...kids) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" }, kids);
+  const chip = (label, on, fn) => el("button", { class: "rtag" + (on ? " on" : ""), type: "button", text: label, onclick: fn, "aria-pressed": on ? "true" : "false" });
+  const root = el("div", { class: "row" + (p.why ? " pick" : "") });
+  const draw = () => {
+    const m = shopMark(p), like = m.v === "관심", pass = m.v === "관심 없음";
+    root.classList.toggle("passed", pass);
+    root.replaceChildren(open(box), el("div", {},
+      open(el("div", { class: "meta", text: `${p.shop} · ${p.brand}` }), el("div", { class: "title", text: p.name }), el("div", { class: "price", text: won(p.price) })),
+      marks.length ? el("div", { class: "marks" }, marks) : null,
+      p.why ? el("div", { class: "why", text: p.why }) : null,
+      el("div", { class: "nb-row" },
+        chip(like ? "✓ 관심" : "관심", like, () => { setShopMark(p, like ? "" : "관심"); if (!like) toast("구매 › 관심 목록에 담았어요."); draw(); }),
+        chip("관심 없음", pass, () => { setShopMark(p, pass ? "" : "관심 없음"); draw(); })),
+      pass ? el("div", { class: "rb-tags nb-why" }, el("span", { class: "rb-q", text: "이유" }),
+        PASS_WHY.map((w) => chip(w, m.why === w, () => { setShopMark(p, "관심 없음", m.why === w ? "" : w); draw(); }))) : null));
+  };
+  draw();
+  return root;
 }
 function today() {
-  const fresh = D.newin.picks.filter((p) => p.img);
+  const fresh = D.newin.picks.filter((p) => p.img && shopMark(p).v !== "관심 없음");
   // 어젯밤 골라 둔 코디(Q52): 아침 갱신에 같은 조합이 있으면 그것을, 없으면 골라 둘 때 적어 둔 것을 맨 위에
   const plan = D.day.when === "Today" ? planOf(D.day.date) : null;
   const picked = plan ? D.looks.find((l) => planKey(l) === planKey(plan.look)) || plan.look : null;
@@ -643,9 +681,10 @@ function newView() {
     el("p", { class: "small", text: "이번 주 새 상품 · " + Object.entries(n.week).map(([shop, count]) => `${shop} ${count}`).join(" · ") }),
     sub("볼 만한 것"),
     n.picks.length ? n.picks.map(newRow) : empty("Nothing to pick yet.", "이번 주에는 볼 만한 새 상품이 없어요. 매일 20시에 매장 4곳을 확인해요."),
-    el("p", { class: "cap2 after", text: "자주 사는 매장(어드레서·샌프란시스코마켓·아티지)을 먼저 보고, 관심 브랜드와 가진 브랜드, 요즘 사는 색을 골랐어요. 내 사이즈가 품절인 것과 튀는 색은 뺐고, 같은 색 옷을 몇 벌 가졌는지 적었어요. 색만 다른 상품은 한 장으로 묶었어요." }),
+    el("p", { class: "cap2 after", text: "자주 사는 매장(어드레서·샌프란시스코마켓·아티지)을 먼저 보고, 관심 브랜드와 가진 브랜드, 요즘 사는 색을 골랐어요. 내 사이즈가 품절인 것과 튀는 색은 뺐고, 같은 색 옷을 몇 벌 가졌는지 적었어요. 색만 다른 상품은 한 장으로 묶었어요. ‘관심’은 관심 목록에 모이고, ‘관심 없음’은 다음 갱신부터 빠져요." }),
     n.rest.length ? fold(`나머지 새 상품 · ${n.rest_total}`, [n.rest.map(newRow),
       n.rest_total > n.rest.length ? el("p", { class: "cap2 after", text: `${n.rest_total}개 가운데 ${n.rest.length}개만 보여요.` }) : null]) : null,
+    n.standing && n.standing.length ? fold(`새 상품은 아니지만 신상품 칸에 있는 것 · ${n.standing.length}`, n.standing.map(newRow)) : null,
     sub("내 옷장과 맞는 것"),
     n.matches.length ? n.matches.map(newRow) : empty("No match today.", `빈자리(${D.gaps.holes.map((h) => `${h.ko} ${h.row}`).join(", ") || "없음"})와 맞는 상품이 아직 없어요.`),
     n.changes.length ? [sub("재입고 · 가격 변화"), n.changes.map(newRow)] : null,
@@ -808,12 +847,13 @@ function profileView() {
       el("p", { class: "lede", text: fx.text }),
       fx.rows.map(fixRow)),
     el("section", { class: "diag" }, sec("Reading", "숫자로 본 체형"),
-      four(sh.rows),
-      sub(sh.proof_title),
-      el("ul", { class: "me-list" }, sh.proof.map((line) => el("li", { text: line }))),
-      sub(sh.tips_title),
-      four(sh.tips),
-      el("p", { class: "cap2 after", text: sh.source }))];
+      fold("숫자와 근거 펼쳐 보기", [  // 위의 판단을 받치는 숫자라 접어 둔다(Q77)
+        four(sh.rows),
+        sub(sh.proof_title),
+        el("ul", { class: "me-list" }, sh.proof.map((line) => el("li", { text: line }))),
+        sub(sh.tips_title),
+        four(sh.tips),
+        el("p", { class: "cap2 after", text: sh.source })]))];
 }
 function sizeView() {
   const m = D.taste.me, s = m.sizes, f = m.fit, n = meNum;
@@ -932,90 +972,10 @@ function tasteView() {
 const closetState = { slot: "all", only: "" };
 function closetSeg(on) {
   const link = (h, t, i) => el("a", { href: h, class: on === h ? "on" : "" }, t, i ? el("i", { text: i }) : null);
-  const left = cardQueue().length;
   return el("nav", { class: "seg" }, link("#closet", "Pieces", String(D.taste.count)),
-    left ? link("#closet/cards", "빈칸", String(left)) : null,
     link("#closet/gaps", "빈자리"), link("#closet/looks", "입은 코디", String(wornList().length || "")));
 }
 
-// ── 빈칸 채우기 카드: 핏·손이 가는 정도 ‘모름’, 확인 안 된 무늬 속 색 ─────────────
-const SKIP_STORE = "tbh.skip";  // 이번에 건너뛴 옷(창을 닫으면 다시 나옴)
-const PAT_COLORS = ["블랙", "차콜", "그레이", "네이비", "브라운", "그린", "버건디", "화이트"];
-function needsOf(i, answered) {
-  const need = [];
-  if (i.pat && i.pat.confirmed == null && !(`${i.id}|pattern` in answered)) need.push("pattern");
-  if (i.slot !== "acc" && (!i.fit || i.fit === "모름") && !(`${i.id}|fit` in answered)) need.push("fit");
-  if ((!i.freq || i.freq === "모름") && !(`${i.id}|freq` in answered)) need.push("freq");
-  return need;
-}
-function cardQueue() {
-  const answered = load(CARD_STORE, {});
-  const order = ["outer", "top", "bottom", "shoes", "acc"];
-  const skipped = JSON.parse(sessionStorage.getItem(SKIP_STORE) || "[]");
-  return D.items.filter((i) => i.status === "보유" && needsOf(i, answered).length)
-    .sort((a, b) => skipped.includes(a.id) - skipped.includes(b.id) || !!b.pat - !!a.pat
-      || order.indexOf(a.slot) - order.indexOf(b.slot) || a.id.localeCompare(b.id));
-}
-function cardsView() {
-  const root = el("div");
-  const total = D.items.filter((i) => i.status === "보유" && needsOf(i, {}).length).length;
-  const draw = () => {
-    const queue = cardQueue(), answered = load(CARD_STORE, {});
-    const head = [sec("Fill In", "빈칸 채우기"), closetSeg("#closet/cards"),
-      el("div", { class: "progress" }, el("i", { style: `width:${total ? ((total - queue.length) / total) * 100 : 100}%` })),
-      el("p", { class: "count", text: `${total - queue.length} / ${total} · 답은 노트북 갱신 때 대장에 들어가요` }), connLine()];
-    if (!queue.length) return root.replaceChildren(...head, empty("All filled.", "지금은 채울 빈칸이 없어요. 새 옷이 생기면 다시 나타나요."), colophon());
-    const i = queue[0], need = needsOf(i, answered);
-    const answer = (kind, value, extra = {}) => {
-      const all = load(CARD_STORE, {});
-      all[`${i.id}|${kind}`] = value;
-      keep(CARD_STORE, all);
-      enqueue({ t: kind, id: i.id, v: value, ...extra });
-      draw();
-    };
-    const row = (kind, values) => el("div", { class: "rb-row" }, values.map((v) => el("button", { class: "rb", text: v, onclick: () => answer(kind, v) })));
-    const qs = [];
-    if (need.includes("pattern")) {
-      const p = i.pat;
-      if (p.accents && p.accents.length) {
-        qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: `무늬 속 색이 맞나요? 바탕 ${p.base} · 작은 색 ${p.accents.join("·")}` }),
-          el("p", { class: "small", text: `${p.kind} · ${p.seen}` }),
-          el("div", { class: "rb-row" },
-            el("button", { class: "rb", text: "맞아요", onclick: () => answer("pattern", "맞음", { ok: true }) }),
-            el("button", { class: "rb", text: "아니에요", onclick: () => answer("pattern", "아님", { ok: false }) }))));
-      } else {
-        const picked = new Set();
-        qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: `${p.kind} 속에 보이는 색을 골라 주세요 · 바탕 ${p.base}` }),
-          el("div", { class: "rb-tags" }, PAT_COLORS.map((c) => el("button", { class: "rtag", text: c, onclick: (ev) => {
-            picked.has(c) ? picked.delete(c) : picked.add(c);
-            ev.currentTarget.classList.toggle("on");
-          } }))),
-          el("div", { class: "rb-row", style: "margin-top:8px" },
-            el("button", { class: "rb", text: "이 색들이 맞아요", onclick: () => picked.size ? answer("pattern", "고름", { accents: [...picked] }) : toast("색을 하나 이상 골라 주세요.") }))));
-      }
-    }
-    if (need.includes("fit")) qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: "입었을 때 핏은?" }), row("fit", ["좋음", "보통", "불편"])));
-    if (need.includes("freq")) qs.push(el("div", { class: "q" }, el("p", { class: "q-t", text: "얼마나 손이 가요?" }), row("freq", ["자주", "가끔", "거의 안 입음"])));
-    const box = photo(i, "card-ph", true);
-    box.onclick = () => zoom([i]);
-    root.replaceChildren(...head,
-      el("article", { class: "card" }, box,
-        el("div", { class: "brand", style: "margin-top:12px", text: `${i.id} · ${i.cat} · ${i.color}` }),
-        el("h3", { class: "card-name", text: `${i.brand} ${i.name}` }),
-        i.meas || i.size ? el("p", { class: "small", text: i.meas || `사이즈 ${i.size}` }) : null,
-        qs,
-        el("div", { class: "rb-more" }, el("a", { text: "건너뛰기", onclick: () => {
-          const s = JSON.parse(sessionStorage.getItem(SKIP_STORE) || "[]");
-          sessionStorage.setItem(SKIP_STORE, JSON.stringify([...s.filter((x) => x !== i.id), i.id]));
-          draw();
-        } }), el("a", { text: "자세히 보기", onclick: () => showItem(i.id) }))),
-      colophon());
-    if (draw.last && draw.last !== i.id) window.scrollTo(0, 0);  // 다음 옷으로 넘어갈 때만 맨 위로
-    draw.last = i.id;
-  };
-  draw();
-  return root;
-}
 const FAM_ORDER = ["black", "charcoal", "grey", "navy", "indigo", "denim", "blue", "brown", "beige", "white", "olive", "violet", "yellow", "other"];
 function cell(i, onclick) {
   return el("div", { class: "cell", onclick: onclick || (() => showItem(i.id)) }, photo(i),
@@ -1040,12 +1000,8 @@ function closetView() {
     const total = shelves.reduce((n, [, list]) => n + list.length, 0);
     const btn = (key, val, label) => el("button", { class: closetState[key] === val ? "on" : "", text: label,
       onclick: () => { closetState[key] = closetState[key] === val && key === "only" ? "" : val; draw(); } });
-    const left = cardQueue().length;
     root.replaceChildren(...[
       sec("Wardrobe", "지금 가진 옷"), closetSeg("#closet"),
-      left ? el("a", { class: "banner", href: "#closet/cards" },
-        el("span", {}, el("b", { text: "빈칸 채우기" }), el("small", { text: "핏·손이 가는 정도·무늬 색 · 한 벌에 두세 번 탭" })),
-        el("i", { text: `${left} →` })) : null,
       el("div", { class: "filters" }, btn("slot", "all", "All"), CATS.map(([k, t]) => btn("slot", k, t))),
       el("div", { class: "filters", style: "margin-top:-6px" }, btn("only", "often", "자주 입음"), btn("only", "fit", "핏 좋음"), btn("only", "unknown", "보유 확인 필요")),
       el("p", { class: "count", text: `${total} pieces · 칸마다 색 순서` }),
@@ -1140,7 +1096,23 @@ function wornView() {
 // ── 구매 ────────────────────────────────────────────────────────────────
 function buySeg(on) {
   const link = (h, t, i) => el("a", { href: h, class: on === h ? "on" : "" }, t, i ? el("i", { text: i }) : null);
-  return el("nav", { class: "seg" }, link("#buy", "구매 기록"), link("#buy/new", "신상품", String(D.newin.picks.length || "")));
+  return el("nav", { class: "seg" }, link("#buy", "구매 기록"), link("#buy/new", "신상품", String(D.newin.picks.length || "")),
+    link("#buy/wish", "관심", String(wishList().length || "")));
+}
+// 관심 목록(Q73): 신상품에서 ‘관심’을 누른 것. 노트북이 매장을 확인할 때마다 가격·품절·재입고를 적는다
+function wishView() {
+  const root = el("div");
+  const draw = () => {
+    const list = wishList();
+    root.replaceChildren(...[sec("Wish List", "관심 목록", list.length ? String(list.length) : null), buySeg("#buy/wish"),
+      el("p", { class: "small", text: "신상품에서 ‘관심’을 누른 것이에요. 매일 매장을 확인할 때 가격 변동·품절·재입고를 적어 둬요." }),
+      list.length ? list.map(newRow) : empty("Nothing saved yet.", "신상품에서 ‘관심’을 누르면 여기에 모여요."),
+      colophon()].flat(2).filter(Boolean));
+  };
+  const onChange = () => (root.isConnected ? draw() : document.removeEventListener("shopchange", onChange));
+  document.addEventListener("shopchange", onChange);
+  draw();
+  return root;
 }
 function buyView() {
   const b = D.buying, t = D.taste;
@@ -1251,8 +1223,8 @@ function showItem(id) {
 
 // ── 길 찾기 ─────────────────────────────────────────────────────────────
 const VIEWS = { today, reads: readsView, taste: tasteView, profile: profileView, "profile/size": sizeView, "profile/colour": colourView, closet: closetView,
-  "closet/gaps": gapsView, "closet/looks": wornView, "closet/cards": cardsView, buy: buyView, "buy/new": newView };
-const MOVED = { new: "buy/new", "closet/taste": "taste", "taste/me": "profile" };  // 자리를 옮긴 화면(2026-12-17, 2026-12-23)
+  "closet/gaps": gapsView, "closet/looks": wornView, buy: buyView, "buy/new": newView, "buy/wish": wishView };
+const MOVED = { new: "buy/new", "closet/taste": "taste", "taste/me": "profile", "closet/cards": "closet" };  // 자리를 옮기거나 없앤 화면(2026-12-17, 12-23, 12-24: 빈칸 화면은 대화로 옮김, Q72)
 function route() {
   let hash = location.hash.slice(1) || "today";
   if (MOVED[hash]) history.replaceState(null, "", "#" + (hash = MOVED[hash]));
