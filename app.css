@@ -507,6 +507,14 @@ button { font: inherit; color: inherit; }
 .moods { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
 .moods button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: 14px var(--serif-ko); cursor: pointer; }
 .moods button.on { background: var(--ink); color: var(--paper); }
+/* 출장·여행 카드(Q55) */
+.trip > .note { margin: 0 0 14px; }
+.trip .moods { margin-bottom: 14px; }
+.trip .mood h3 { display: block; }  /* 날씨 줄이 길어 날짜 아래로 내린다 */
+.trip .mood h3 small { display: block; margin-top: 3px; white-space: normal; }
+.trip .fold { margin-top: 18px; border-top: 1px solid var(--line); }
+.trip .fold .pieces { margin: 0 0 16px; }
+.trip .four { margin-top: 0; border-top: 0; }
 .how { margin: 14px 0 0; }
 .how .way { display: inline-block; margin: 0 0 8px; padding: 3px 9px; border: 1px solid var(--ink); font: 13px/1.4 var(--serif-ko); }
 .how dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; font-size: 14px; line-height: 1.6; }

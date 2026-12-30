@@ -15,7 +15,7 @@ const SIT_ORDER = ["비즈니스 미팅", "이성 만남", "모임", "일상"]; 
 const REPO = "dwoo4960/closer-look";
 // 휴대폰이 올리는 커밋의 이름·이메일. 지정하지 않으면 GitHub가 계정 기본 이메일(개인 주소)을 공개 저장소에 남긴다
 const WHO = { name: "dwoo4960", email: "367850390+dwoo4960@users.noreply.github.com" };
-const BUILD = "202612300700";  // 갱신 때 판 번호로 바뀐다
+const BUILD = "202612301842";  // 갱신 때 판 번호로 바뀐다
 // 반응의 이유(Q61). ‘주변 반응’은 입었음을 누른 코디에만 나온다(Q65). 그 밖의 이유는 ‘기타’에 직접 적는다
 const GOOD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "포인트", "주변 반응"];
 const BAD_TAGS = ["실루엣", "톤", "질감", "무드", "계절감", "너무 무난"];
@@ -636,6 +636,7 @@ function today() {
   const headLook = () => (D.day.when === "Today" ? [...D.looks, ...(D.more || [])].find((l) => reactState(l, D.day.date, "").get().worn) : null) || picked || D.looks[0];
   return [
     cover(headLook(), headLook),
+    tripSection(),
     earlierSection(),
     picked ? el("section", {}, sec("Picked", "어젯밤 골라 둔 코디"), planNote(plan, picked), lookCard(picked)) : null,
     rest[0] ? el("section", {}, sec("The Look", picked ? "오늘의 다른 코디" : D.day.when === "Today" ? "오늘의 코디" : "내일의 코디"), rest.map((look) => lookCard(look)),
@@ -649,6 +650,24 @@ function today() {
       el("a", { class: "more", href: "#buy/new", text: "신상품 전체 →" })) : null,
     colophon(),
   ];
+}
+// 출장·여행 카드(Q55): Claude에게 말한 여행의 날짜별 코디와 짐. 노트북이 꺼져 있어도 여행 내내 보이게 한 번에 싣는다.
+// 날짜별 코디는 오늘의 코디와 같은 카드라 옷을 눌러 바꿀 수 있고, 그날부터 ‘입었음’을 누를 수 있다.
+function tripSection() {
+  const t = D.trip;
+  if (!t) return null;
+  const real = nowIso().slice(0, 10), row = el("div", { class: "moods" }), box = el("div", {});
+  const draw = (open) => {
+    row.replaceChildren(...t.days.map((d) => el("button", { class: d === open ? "on" : "", text: d.tab, "aria-pressed": d === open ? "true" : "false",
+      onclick: () => draw(d === open ? null : d) })));
+    box.replaceChildren(...(open ? [lookCard(open.look, open.date, open.date <= real, open.wx)] : []));
+  };
+  draw(t.days.find((d) => d.date === real) || t.days.find((d) => d.date === D.day.date) || null);
+  const pack = fold(`챙길 것 ${t.pack.length}가지`, el("div", { class: "pieces" }, t.pack.map((id) => el("div", {}, tastePhoto(id),
+    el("div", { class: "cap" }, el("div", { class: "brand", text: ITEMS[id].brand }), el("div", { class: "name", text: accKind(ITEMS[id]) || ITEMS[id].cat }))))));
+  pack.open = real < t.start;  // 떠나기 전에는 짐 목록을 펴 둔다
+  return el("section", { class: "trip" }, sec("Trip", t.title), el("p", { class: "note", text: t.lead }), row, box, pack, four(t.notes),
+    el("p", { class: "cap2 after", text: `날씨: ${t.source}` }));
 }
 // 자기 전(내일 코디가 뜬 뒤) 맨 위에서 묻는다: 오늘 아침 코디 가운데 입은 것을 고르고, 다르게 입은 옷은 바꾼다(Q51)
 function earlierSection() {
